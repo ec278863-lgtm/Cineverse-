@@ -44,11 +44,11 @@ jobs:
             case "$f" in *.png|*.jpg|*.jpeg|*.webp|*.json|*.sql|*.yml|*.js|*.sh|*.py) continue;; esac
             grep -aq "<html" "$f" || continue
             SC=0
-            for k in cvpip cv-ai-upload cvAdShim cvAdDbg cvStudioLock "GHANA COLLECTION" "$KEY"; do
+            for k in cvpip cv-ai-upload cvAdShim cvAdDbg cvStudioLock cvPayLock cvAdsWaitSub "GHANA COLLECTION" "$KEY"; do
               if grep -aqF -- "$k" "$f"; then SC=$((SC+1)); fi
             done
             T=$(git log -1 --format=%ct -- "$f" 2>/dev/null); [ -n "$T" ] || T=0
-            [ "$SC" -gt 0 ] && echo "candidate: $f  features=$SC/7"
+            [ "$SC" -gt 0 ] && echo "candidate: $f  features=$SC/9"
             if [ "$SC" -gt "$BESTSCORE" ] || { [ "$SC" -eq "$BESTSCORE" ] && [ "$SC" -gt 0 ] && [ "$T" -gt "$BESTTIME" ]; }; then
               BEST="$f"; BESTSCORE=$SC; BESTTIME=$T
             fi
@@ -59,7 +59,7 @@ jobs:
             ls
             exit 1
           fi
-          echo "USING APP FILE: $BEST (features $BESTSCORE/7)"
+          echo "USING APP FILE: $BEST (features $BESTSCORE/9)"
           mkdir -p www
           cp "$BEST" www/index.html
           sed -i "s/PAYSTACK_PUBLIC_KEY_HERE/$KEY/" www/index.html
@@ -381,13 +381,13 @@ jobs:
 
           def foreground(c, size):
               can = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-              f = fit(c, size, 0.68)
+              f = fit(c, size, 0.34)
               can.alpha_composite(f, ((size - f.width) // 2, (size - f.height) // 2))
               return can
 
           def legacy(c, size, bg):
               can = Image.new('RGBA', (size, size), bg + (255,))
-              f = fit(c, size, 0.70)
+              f = fit(c, size, 0.35)
               can.alpha_composite(f, ((size - f.width) // 2, (size - f.height) // 2))
               m = Image.new('L', (size * 4, size * 4), 0)
               ImageDraw.Draw(m).rounded_rectangle((0, 0, size * 4 - 1, size * 4 - 1), radius=int(size * 4 * 0.22), fill=255)
