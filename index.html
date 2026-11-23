@@ -427,7 +427,7 @@ async function mAct(a,id){let pw;if(a==='set_password'){pw=(prompt('New password
 async function syV(){const el=$('#adm');el.innerHTML=`<div class="pad"><div class="sec" style="padding-left:0"><h3>Backblaze B2 connection</h3></div><p class="s" id="b2r">Checking…</p><button class="btn mt" onclick="syV()">Test again</button><div class="sec" style="padding-left:0"><h3>Upload tests</h3></div><button class="btn g" onclick="tUp()">Test upload (1 KB)</button><p class="s" id="tur" style="white-space:pre-line"></p><button class="btn g" onclick="tCors()">Check CORS</button> <button class="btn g" onclick="tFix()">Fix CORS</button><p class="s" id="tcr" style="white-space:pre-line"></p><div class="sec" style="padding-left:0"><h3>Storage plans</h3></div><p class="s">Supabase Free: 50MB per file and about 1 GB of files. Large movies need Backblaze B2.</p></div>`;
  const {data,error}=await sb.functions.invoke('cv-b2',{body:{action:'status'}}),r=$('#b2r');if(!r)return;
  r.style.whiteSpace='pre-line';r.textContent=(data&&data.detail?data.detail+'\n\n':'')+(data&&data.endpoint?'Endpoint used: '+data.endpoint+'\nBucket used: '+data.bucket+'\n\n':'')+(data&&data.reason==='not_configured'?'❌ Not connected. The four B2 secrets are missing or misspelled in Supabase (B2_KEY_ID, B2_APP_KEY, B2_BUCKET, B2_ENDPOINT).':data&&data.ok?'✅ Connected. Big uploads go to Backblaze.':data&&data.status===403?'❌ Backblaze refused the key. Check B2_KEY_ID and B2_APP_KEY, and that the key can access this bucket.':data&&data.status===404?'❌ Bucket or endpoint not found. Check B2_BUCKET and B2_ENDPOINT.':'❌ Could not check: '+((data&&(data.error||data.status))||(error&&error.message)||'unknown'))}
-async function forgot(){const e=gv('em');if(!e)return toast('Type your email in the email box first, then tap Forgot password.');
+async function forgot(){const e=gv('em').toLowerCase();if(!e)return toast('Type your email in the email box first, then tap Forgot password.');
  const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
  toast(error?'We could not send a reset email. Please ask the site owner to reset your password.':'If that email has an account, a reset link is on its way. If nothing arrives in a few minutes, ask the site owner to reset your password.')}
 const P={subs:[],cues:[],lang:'',delay:0,locked:false,fit:'contain',speed:1,seek:false,hid:null,t:null,eid:null};
@@ -586,7 +586,7 @@ async function nSend(){const text=gv('nM');if(!text)return toast('Write a messag
  $('#nR').textContent=data&&data.subscribers!=null?'Sent to '+data.subscribers+' device(s): '+data.ok+' delivered, '+data.failed+' failed'+(data.removed?', '+data.removed+' dead ones removed':'')+'.':'Failed: '+((data&&data.error)||await errMsg(error)||'unknown')}
 async function nSug(){const {data,error}=await sb.functions.invoke('cv-push',{body:{action:'suggest'}});$('#nR').textContent=data&&data.picked?'Sent "'+data.picked+'" to '+data.subscribers+' device(s).':(data&&data.note)||'Failed: '+((data&&data.error)||'unknown')}
 function tp(b){const p=$('#pw'),h=p.type==='password';p.type=h?'text':'password';b.textContent=h?'Hide':'Show'}
-async function auth(m){const email=gv('em'),password=$('#pw').value;if(m==='up'&&!($('#agr')&&$('#agr').checked))return toast('Please confirm you are 13 or older and agree to the Terms and Privacy Policy.');if(!email||password.length<6)return toast('Enter your email and a password of 6+ characters.');
+async function auth(m){const email=gv('em').toLowerCase(),password=$('#pw').value;if(m==='up'&&!($('#agr')&&$('#agr').checked))return toast('Please confirm you are 13 or older and agree to the Terms and Privacy Policy.');if(!email||password.length<6)return toast('Enter your email and a password of 6+ characters.');
  S.welcome=1;const fail=t=>(S.welcome=0,toast(t));
  try{if(m==='up'){const {data,error}=await cvInvoke('cv-auth',{body:{action:'signup',email,password,name:(gv('nm')||email.split('@')[0]).slice(0,50)}});
    if(!(data&&data.ok)&&!(data&&data.error==='exists'))return fail((data&&data.error)||await errMsg(error)||'Could not create the account. Please try again.')}
@@ -1475,7 +1475,7 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
     down = async function () { let g = 'pass'; try { g = await rewardGate('save'); if (g === 'no') return; } catch (e) { } return d0.apply(this, arguments); };
   }
   if (CVN) {
-    Promise.all([consentP, window.cvPremReady || Promise.resolve()]).then(res => { const ok = res[0]; if (!ok) { aoDone = true; return; } adsOK = true; launchAd(false); intSync(); setTimeout(rwSync, 2500); });
+    Promise.all([consentP, window.cvPremReady || Promise.resolve()]).then(async res => { for (let i = 0; i < 40 && !window.__cvSubLoaded; i++) await sleep(250); /* cvAdsWaitSub: never request ads before we know if the user is Premium */ const ok = res[0]; if (!ok) { aoDone = true; return; } adsOK = true; launchAd(false); intSync(); setTimeout(rwSync, 2500); });
     setInterval(() => { try { adSync(); intSync(); } catch (e) { } }, 30000);
     setTimeout(rwSync, 2500);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && aoDone) launchAd(true); });
@@ -2190,7 +2190,7 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
   const F = () => FEAT[cur()];
   const fmtDate = d => { try { return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
   try { const c = JSON.parse(lsGet('cv-sub') || 'null'); if (c && c.sub) { window.__cvSubCache = c; if (c.sub.plan && c.sub.plan !== 'free' && (!c.sub.ends || new Date(c.sub.ends) > Date.now())) sub = c.sub; } } catch (e) { }
-  let readyRes; window.cvPremReady = new Promise(r => { readyRes = r; }); setTimeout(() => readyRes(), 3000);
+  window.__cvSubLoaded = false; let readyRes; window.cvPremReady = new Promise(r => { readyRes = r; }); setTimeout(() => readyRes(), 9000);   /* wait for the real Premium status before any ad is requested */
 
   window.cvPrem = {
     plan: cur, active: () => cur() !== 'free',
@@ -2221,8 +2221,9 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
   }
   setTimeout(loadPlan, 800);
   async function loadSub() {
-    if (!S.user) { if (sub !== FREE) setSub(FREE); readyRes(); return; }
+    if (!S.user) { if (sub !== FREE) setSub(FREE); setTimeout(() => { if (!S.user) window.__cvSubLoaded = true; }, 2600); readyRes(); return; }
     try { const r = await sb.rpc('cv_my_sub'); if (r && !r.error && r.data) { const d = r.data; setSub({ plan: d.plan || 'free', ends: d.ends_at || null, source: d.source || '', admin: !!d.admin }); } } catch (e) { }
+    window.__cvSubLoaded = true;
   }
   let lastUid = '#';
   setInterval(() => {
@@ -2294,19 +2295,21 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
   window.cvPay = async function () {
     if (!S.user) { toast('Sign in to subscribe'); nav('me'); return; }
     if (!PK || PK.indexOf('PAYSTACK_PUBLIC_KEY') === 0) { toast('Payments are being set up. Please try again soon.'); return; }
+    if (window.__cvPaying) return; window.__cvPaying = true; /* cvPayLock */
+    const unlockPay = () => { window.__cvPaying = false; }; setTimeout(unlockPay, 60000);
     const plan = PLAN;
-    try { await loadPS(); } catch (e) { toast(e.message); return; }
+    try { await loadPS(); } catch (e) { unlockPay(); toast(e.message); return; }
     const ref = 'CV' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 8).toUpperCase();
     try {
       const pop = new window.PaystackPop();
       pop.newTransaction({
         key: PK, email: S.user.email, amount: plan.price * 100, currency: 'GHS', reference: ref,
         metadata: { user_id: S.user.id, plan: plan.code, app: 'cineverse' },
-        onSuccess: tx => { confirmPay((tx && tx.reference) || ref); },
-        onCancel: () => toast('Payment cancelled'),
-        onError: e => toast('Payment problem: ' + ((e && e.message) || 'please try again'))
+        onSuccess: tx => { unlockPay(); confirmPay((tx && tx.reference) || ref); },
+        onCancel: () => { unlockPay(); toast('Payment cancelled'); },
+        onError: e => { unlockPay(); toast('Payment problem: ' + ((e && e.message) || 'please try again')); }
       });
-    } catch (e) { toast('Could not open the payment window'); }
+    } catch (e) { unlockPay(); toast('Could not open the payment window'); }
   };
 
   /* ---------- profile badge ---------- */
