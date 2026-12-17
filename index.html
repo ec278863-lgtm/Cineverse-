@@ -2768,7 +2768,7 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
         const all = j.files || [];
         const subs = []; all.forEach(f => { const m = String(f.name || '').match(/(?:\.|_)([a-z]{2,3})\.(srt|vtt)$/i); if (m) subs.push(m[1].toLowerCase()); else if (/\.(srt|vtt)$/i.test(f.name || '')) subs.push('available'); });
         const raw = all.filter(f => /\.(mp4|m4v|webm|ogv|mkv)$/i.test(f.name || '') && !/thumb|trailer|sample/i.test(f.name) && f.source !== 'metadata');
-        const resources = raw.map(f => { const h = parseInt(f.height) || 0, ext = String(f.name).split('.').pop().toUpperCase(); return { key: f.name, label: h ? h + 'p' : 'Original', h, format: ext, size: parseInt(f.size) || 0, lang: String(first(md.language) || item.language || ''), subs: Array.from(new Set(subs)), canPlay: true, canDownload: true, ref: { itemId: item.id, name: f.name } }; });
+        const resources = raw.map(f => { const h = parseInt(f.height) || 0, ext = String(f.name).split('.').pop().toUpperCase(), browserPlayable = /\.(mp4|m4v|webm|ogv)$/i.test(f.name || ''); return { key: f.name, label: h ? h + 'p' : 'Original', h, format: ext, size: parseInt(f.size) || 0, lang: String(first(md.language) || item.language || ''), subs: Array.from(new Set(subs)), canPlay: browserPlayable, canDownload: true, ref: { itemId: item.id, name: f.name } }; });
         if (!resources.length) throw new Error('no playable video file');
         return { resources, licenseUrl: lic, licenseText: '', creator: String(first(md.creator) || item.creator || '') };
       },
@@ -2792,7 +2792,7 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
       authorised: it => RIGHTS.includes(String(it.rights || '').toLowerCase()),
       async search() { const j = await load(); return (j.items || []).map(it => ({ provider: p.id, providerName: p.name, id: String(it.id), title: String(it.title || ''), year: parseInt(it.year) || null, type: it.type, season: it.season == null ? null : +it.season, episode: it.episode == null ? null : +it.episode, creator: String(it.creator || ''), licenseUrl: String(it.license_url || ''), licenseText: String(it.license || ''), rights: it.rights || '', language: String(it.language || ''), _res: it.resources || [] })); },
       async resolve(item) {
-        const resources = (item._res || []).map(r => { const label = r.label || (r.height ? r.height + 'p' : 'Original'); return { key: String(r.key || label), label, h: parseInt(r.height) || parseInt(label) || 0, format: String(r.format || '').toUpperCase(), size: parseInt(r.size) || 0, lang: String(r.audio || item.language || ''), subs: Array.isArray(r.subtitles) ? r.subtitles : [], canPlay: !!(r.play_url || r.resolve_url), canDownload: !!(r.download_url || r.resolve_url), ref: { itemId: item.id, key: String(r.key || label) } }; });
+        const resources = (item._res || []).map(r => { const label = r.label || (r.height ? r.height + 'p' : 'Original'); return { key: String(r.key || label), label, h: parseInt(r.height) || parseInt(label) || 0, format: String(r.format || '').toUpperCase(), size: parseInt(r.size) || 0, lang: String(r.audio || item.language || ''), subs: Array.isArray(r.subtitles) ? r.subtitles : [], canPlay: !!(r.play_url || r.resolve_url) && !/\.(mkv|avi|wmv|flv)$/i.test(String(r.format || r.key || r.label || '')), canDownload: !!(r.download_url || r.resolve_url), ref: { itemId: item.id, key: String(r.key || label) } }; });
         if (!resources.length) throw new Error('no resources listed');
         return { resources, licenseUrl: item.licenseUrl, licenseText: item.licenseText, creator: item.creator };
       },
@@ -2809,6 +2809,65 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
     };
     return p;
   }
+  /* ---------- Nkiri on-demand catalogue lookup ----------
+     Searches only the selected title. This adapter is deliberately catalogue-only:
+     Nkiri listings do not establish redistribution rights or a direct-play URL.
+     It never extracts third-party file hosts or bypasses a protected player.
+  */
+  function makeNkiriCatalogue(row) {
+    const ROOT = 'https://thenkiri.com';
+    const allowedHost = h => /(^|\.)thenkiri\.com$/i.test(h) || /(^|\.)nkiri\.ink$/i.test(h);
+    const safeUrl = value => {
+      try { const u = new URL(value, ROOT); return /^https?:$/.test(u.protocol) && allowedHost(u.hostname) ? u.href : ''; }
+      catch (e) { return ''; }
+    };
+    const titleOf = x => {
+      const v = x && x.title;
+      return String(v && typeof v === 'object' ? (v.rendered || v.raw || '') : (v || '')).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&#8217;|&#8216;/g, "'").replace(/&#8211;|&ndash;/g, '–').replace(/\s*\|\s*download.*$/i, '').replace(/\s+(?:download\s+)?(?:hollywood|indian|korean|japanese|foreign|nigerian)?\s*(?:movie|film)\s*$/i, '').trim();
+    };
+    const p = {
+      id: row.id || 'nkiri_catalogue', name: row.name || 'Nkiri', kind: 'nkiri_catalogue',
+      priority: row.priority == null ? 20 : row.priority, timeout: row.timeout_ms || 12000,
+      authorised: () => false,
+      async search(q) {
+        const term = String(q.title || '').trim(); if (!term) return [];
+        let entries = [];
+        // Prefer WordPress' public search endpoint; fall back to its ordinary search page.
+        try {
+          const api = ROOT + '/wp-json/wp/v2/search?search=' + encodeURIComponent(term) + '&per_page=20';
+          const r = await fetch(api, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+          if (r.ok) {
+            const j = await r.json();
+            if (Array.isArray(j)) entries = j.map(x => ({ title: titleOf(x), url: safeUrl(x.url || x.link), id: String(x.id || x.url || '') }));
+          }
+        } catch (e) { /* continue to HTML search fallback */ }
+        if (!entries.length) {
+          const r = await fetch(ROOT + '/?s=' + encodeURIComponent(term), { cache: 'no-store' });
+          if (!r.ok) throw new Error('Nkiri search HTTP ' + r.status);
+          const html = await r.text();
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const nodes = doc.querySelectorAll('article h1 a, article h2 a, article h3 a, .entry-title a, .post-title a, .entry-header a');
+          entries = Array.from(nodes).map(a => ({ title: (a.textContent || '').trim(), url: safeUrl(a.href), id: safeUrl(a.href) })).filter(x => x.title && x.url);
+        }
+        const seen = new Set();
+        return entries.filter(x => x.title && x.url && !seen.has(x.url) && seen.add(x.url)).slice(0, 20).map(x => {
+          const yr = x.title.match(/\b(19|20)\d{2}\b/);
+          const series = /\bS\d{1,2}\b|\bseason\s+\d+|episode\s+\d+/i.test(x.title);
+          return { provider: p.id, providerName: p.name, id: x.id || x.url, title: x.title, year: yr ? parseInt(yr[0], 10) : null,
+            type: series ? 'series' : (q.type === 'series' ? 'series' : 'movie'), sourceUrl: x.url,
+            licenseUrl: '', licenseText: 'Catalogue listing only · playback rights not verified', rights: 'unverified' };
+        });
+      },
+      async resolve() { throw new Error('Nkiri catalogue result only; no authorised playable resource is configured.'); },
+      async fresh() { throw new Error('Nkiri has no verified authorised direct-play endpoint configured.'); },
+      async health() {
+        const r = await fetch(ROOT + '/wp-json/', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        return r.ok;
+      }
+    };
+    return p;
+  }
+
   // Each cv_source_providers row is an independent adapter instance. Multiple
   // licensed anime feeds can be enabled side-by-side; adding another provider
   // does not require changing the detector or player/downloader handoff.
@@ -2817,20 +2876,60 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
     feed: makeFeed,
     licensed_feed: makeFeed,
     anime_feed: makeFeed,
-    movie_feed: makeFeed
+    movie_feed: makeFeed,
+    partner_feed: makeFeed,
+    authorised_feed: makeFeed,
+    authorized_feed: makeFeed,
+    gotaku_feed: makeFeed,
+    netnaija_feed: makeFeed,
+    nkiri_catalogue: makeNkiriCatalogue
   };
 
   /* ---------- provider registry (public rows from cv_source_providers; falls back to Internet Archive) ---------- */
-  let PCACHE = null;
-  async function getProviders() {
-    if (PCACHE && Date.now() - PCACHE.at < 600000) return PCACHE.list;
-    let rows = null;
-    try { const r = await withTimeout(sb.from('cv_source_providers').select('id,name,kind,enabled,priority,base_url,license_note,timeout_ms'), 4000); if (r && !r.error && Array.isArray(r.data) && r.data.length) rows = r.data; } catch (e) { }
-    if (!rows) rows = [{ id: 'internet_archive', name: 'Internet Archive', kind: 'internet_archive', enabled: true, priority: 10 }];
+  let PCACHE = null, PROVIDER_DIAGNOSTICS = { source: 'fallback', message: '', skipped: [] };
+  async function getProviders(force) {
+    if (!force && PCACHE && Date.now() - PCACHE.at < 600000) return PCACHE.list;
+    let rows = null, tableError = '';
+    try {
+      const r = await withTimeout(sb.from('cv_source_providers').select('id,name,kind,enabled,priority,base_url,license_note,timeout_ms'), 5000);
+      if (r && !r.error && Array.isArray(r.data) && r.data.length) {
+        rows = r.data; PROVIDER_DIAGNOSTICS = { source: 'supabase', message: '', skipped: [] };
+      } else if (r && r.error) tableError = String(r.error.message || r.error);
+      else tableError = 'Provider table returned no rows.';
+    } catch (e) { tableError = String(e && e.message || e || 'Provider table unavailable'); }
+    if (!rows) {
+      rows = [{ id: 'internet_archive', name: 'Internet Archive', kind: 'internet_archive', enabled: true, priority: 10 }];
+      PROVIDER_DIAGNOSTICS = { source: 'fallback', message: tableError || 'No provider rows configured; using Internet Archive fallback.', skipped: [] };
+    }
+    // Nkiri replaces the old FZMovies slot in this detector. Do not keep
+    // stale FZMovies rows active; the stored Supabase records themselves are untouched.
+    const fzRows = rows.filter(x => /fzmovies/i.test([x.id, x.name, x.kind, x.base_url].join(' ')));
+    if (fzRows.length) {
+      PROVIDER_DIAGNOSTICS.skipped.push(...fzRows.map(x => ({ id: x.id, name: x.name, kind: x.kind, reason: 'Disabled in this build; replaced by Nkiri.' })));
+      rows = rows.filter(x => !fzRows.includes(x));
+    }
+    // Add the live Nkiri title-search adapter without requiring a Supabase row.
+    // It is catalogue-only until a separately authorised media feed is supplied.
+    if (!rows.some(x => String(x.id) === 'nkiri_catalogue') && cfgGet('source_nkiri_catalogue_enabled') !== false) {
+      rows = rows.concat([{ id: 'nkiri_catalogue', name: 'Nkiri', kind: 'nkiri_catalogue', enabled: true, priority: 20, timeout_ms: 12000 }]);
+    }
     const allow = cfgGet('sources_enabled');
-    const list = rows.filter(x => x.enabled !== false && (!Array.isArray(allow) || allow.includes(x.id)) && cfgGet('source_' + x.id + '_enabled') !== false)
-      .map(x => { try { return KINDS[x.kind] ? KINDS[x.kind](x) : null; } catch (e) { return null; } }).filter(Boolean).sort((a, b) => a.priority - b.priority);
+    const list = rows.filter(x => x.enabled !== false && (!Array.isArray(allow) || allow.includes(x.id) || x.id === 'nkiri_catalogue') && cfgGet('source_' + x.id + '_enabled') !== false)
+      .map(x => {
+        try {
+          const factory = KINDS[String(x.kind || '').toLowerCase()];
+          if (!factory) { PROVIDER_DIAGNOSTICS.skipped.push({ id: x.id, name: x.name, kind: x.kind, reason: 'Unsupported adapter kind: ' + String(x.kind) }); return null; }
+          if (factory === makeFeed && !x.base_url) { PROVIDER_DIAGNOSTICS.skipped.push({ id: x.id, name: x.name, kind: x.kind, reason: 'Feed base_url is missing' }); return null; }
+          return factory(x);
+        } catch (e) { PROVIDER_DIAGNOSTICS.skipped.push({ id: x.id, name: x.name, kind: x.kind, reason: String(e && e.message || e) }); return null; }
+      }).filter(Boolean).sort((a, b) => a.priority - b.priority);
     PCACHE = { at: Date.now(), list }; return list;
+  }
+  window.cvDetectorDiagnostics = async function (refresh) {
+    const providers = await getProviders(!!refresh);
+    return { configuredSource: PROVIDER_DIAGNOSTICS.source, configurationMessage: PROVIDER_DIAGNOSTICS.message,
+      activeProviders: providers.map(p => ({ id: p.id, name: p.name, kind: p.kind })),
+      skippedProviders: PROVIDER_DIAGNOSTICS.skipped.slice() };
   }
   window.cvFreshUrl = async function (a) {            // used by the existing download manager every time a download starts or resumes
     const p = (await getProviders()).find(x => x.id === a.src);
@@ -2864,7 +2963,7 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
     const key = [q.id, q.season || '', q.episode || ''].join('|'); const hit = CACHE.get(key);
     if (hit && Date.now() - hit.at < ttl) { onUpdate && onUpdate(hit.state); return hit.state; }
     const provs = await getProviders();
-    const state = { provs: provs.map(p => ({ id: p.id, name: p.name, st: 'run', n: 0, err: '' })), rows: [], blocked: 0, done: false, none: !provs.length, ts: Date.now(), byId: {} };
+    const state = { provs: provs.map(p => ({ id: p.id, name: p.name, st: 'run', n: 0, err: '' })), rows: [], blocked: 0, catalogueMatches: [], done: false, none: !provs.length, ts: Date.now(), byId: {} };
     provs.forEach(p => { state.byId[p.id] = p; });
     onUpdate && onUpdate(state);
     await Promise.all(provs.map(async (p, i) => {
@@ -2882,6 +2981,7 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
         return it;
       });
       const m = classify(normalizedItems, q, p); state.blocked += m.blocked.length;
+      if (p.kind === 'nkiri_catalogue') state.catalogueMatches.push(...m.blocked);
       const pool = m.strong.concat(m.maybe).slice(0, 4); let n = 0;
       await Promise.all(pool.map(async it => {
         try {
@@ -2911,7 +3011,7 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
   function render(state) {
     if (!TASK) return; TASK.state = state;
     const sb = document.getElementById('sb'); if (!sb) return;
-    const t = TASK.t, ep = TASK.ep, rows = state.rows, multi = new Set(rows.map(r => r.provider + r.itemId)).size > 1;
+    const t = TASK.t, ep = TASK.film ? null : TASK.ep, rows = state.rows, multi = new Set(rows.map(r => r.provider + r.itemId)).size > 1;
     const chips = state.provs.map(p => '<span>' + E(p.name) + ' · ' + (p.st === 'run' ? 'searching…' : p.st === 'ok' ? p.n + ' found' : p.st === 'blocked' ? 'not licensed' : p.st === 'empty' ? 'no match' : 'unavailable') + '</span>').join('');
     let list = '', lastKey = '';
     rows.forEach((r, i) => {
@@ -2920,23 +3020,43 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
       const subs = r.subs && r.subs.length ? r.subs.join(', ') : 'none listed';
       list += '<div class="cvd-row"><div><b>' + E(r.label) + ' · ' + E(r.format || 'video') + ' · ' + fmtSize(r.size) + '</b><br><small>' + E(r.providerName) + ' · Audio: ' + E(r.lang || 'not listed') + ' · Subtitles: ' + E(subs) + '<br>' + E(licName(r.licenseUrl, r.licenseText)) + ' · Available (listed just now)' + (r.yearUnknown ? '<br><span class="cvd-warn">Release year not listed. Check it is the right film.</span>' : '') + '</small></div><div class="cvd-act">' + (r.canPlay === false ? '' : '<button class="pill" type="button" onclick="cvDetGo(\'watch\',' + i + ')">▶</button>') + (t.allow_download === false || r.canDownload === false ? '' : '<button class="pill" type="button" onclick="cvDetGo(\'download\',' + i + ')">⇩</button>') + '</div></div>';
     });
+    const catalogueList = (state.catalogueMatches || []).slice(0, 4).map((m, i) => '<div class="cvd-row"><div><b>' + E(m.title) + (m.year ? ' (' + E(m.year) + ')' : '') + '</b><br><small>Nkiri catalogue match · no authorised in-app playback URL verified</small></div><div class="cvd-act"><button class="pill" type="button" onclick="cvOpenNkiriMatch(' + i + ')">View listing</button></div></div>').join('');
     let status = '';
-    if (!state.done) status = '<p class="s mt">Searching authorised sources…</p>';
+    if (!state.done) status = '<p class="s mt">Searching available sources…</p>';
     else if (state.none) status = '<p class="msg" style="margin:10px 0">No external sources are switched on in CineVerse right now.</p>';
     else if (!rows.length) {
       const allFail = state.provs.length && state.provs.every(p => p.st === 'fail');
-      status = '<p class="msg" style="margin:10px 0">' + (allFail ? 'Source unavailable. Check your connection and try again.' : state.blocked ? 'A copy exists elsewhere, but its licence does not allow CineVerse to share it, so it was not used.' : 'No authorised source has this ' + (t.type === 'movie' ? 'movie' : 'episode') + ' yet.') + '</p><button class="btn g" type="button" onclick="cvDetAgain()">' + (allFail ? 'Try again' : 'Check again') + '</button>';
+      status = '<p class="msg" style="margin:10px 0">' + (allFail ? 'Source unavailable. Check your connection and try again.' : state.catalogueMatches && state.catalogueMatches.length ? 'Nkiri has matching catalogue listings, but CineVerse cannot play or download them until an authorised media feed is available.' : state.blocked ? 'A copy exists elsewhere, but its licence does not allow CineVerse to share it, so it was not used.' : 'No authorised source has this ' + (TASK.film || t.type === 'movie' ? 'movie' : 'episode') + ' yet.') + '</p><button class="btn g" type="button" onclick="cvDetAgain()">' + (allFail ? 'Try again' : 'Check again') + '</button>';
     }
-    sb.innerHTML = '<div class="pad"><div class="sec" style="padding-left:0"><h3>Resource Detector</h3><a onclick="shut()">Close</a></div><b>' + E(t.title) + '</b>' + (ep ? ' <small>S' + ep.season + ' E' + ep.episode + '</small>' : '') + '<div class="cvd-p"><span>CineVerse library · none uploaded</span>' + chips + '</div>' + status + list + (state.done && rows.length ? '<p class="s mt">Only sources that license their films for sharing are listed.</p>' : '') + '</div>';
+    sb.innerHTML = '<div class="pad"><div class="sec" style="padding-left:0"><h3>Resource Detector</h3><a onclick="shut()">Close</a></div><b>' + E(t.title) + '</b>' + (ep ? ' <small>S' + ep.season + ' E' + ep.episode + '</small>' : '') + '<div class="cvd-p"><span>CineVerse library · none uploaded</span>' + chips + '</div>' + status + '<div id="cvd-provider-diagnostics"></div>' + catalogueList + list + (state.done && rows.length ? '<p class="s mt">Only sources that license their films for sharing are listed.</p>' : '') + '</div>';
+    if (state.done && window.cvDetectorDiagnostics) window.cvDetectorDiagnostics(false).then(info => {
+      if (!TASK || TASK.state !== state) return;
+      const box = document.getElementById('cvd-provider-diagnostics'); if (!box) return;
+      const skipped = (info.skippedProviders || []).map(x => E(x.name || x.id) + ': ' + E(x.reason)).join('<br>');
+      box.innerHTML = (info.configurationMessage ? '<p class="s mt">Provider configuration: ' + E(info.configurationMessage) + '</p>' : '') +
+        (skipped ? '<p class="s mt">Providers not loaded:<br>' + skipped + '</p>' : '');
+    }).catch(() => {});
+  }
+  function isStandaloneFilm(t, ep) {
+    // Anime feature films may be stored as type=anime with a placeholder S1E1 row.
+    const runtime = Number(t && t.runtime_minutes) || 0;
+    return !!t && (t.type === 'movie' || (t.type === 'anime' && runtime >= 50));
   }
   async function open(mode, t, ep) {
-    TASK = { mode, t, ep }; const sh = document.getElementById('sheet'); if (sh) sh.classList.add('open');
+    const film = isStandaloneFilm(t, ep);
+    TASK = { mode, t, ep: film ? null : ep, film }; const sh = document.getElementById('sheet'); if (sh) sh.classList.add('open');
     try { if (window.cvLoadCfg) await window.cvLoadCfg(); } catch (e) { }
-    const q = { id: t.id, title: t.title, year: parseInt(t.release_year) || null, type: t.type === 'movie' ? 'movie' : 'series', season: ep && ep.season, episode: ep && ep.episode };
+    const q = { id: t.id, title: t.title, year: parseInt(t.release_year) || null, type: film ? 'movie' : 'series', season: film ? null : (ep && ep.season), episode: film ? null : (ep && ep.episode) };
     TASK.q = q; render({ provs: [], rows: [], blocked: 0, done: false, none: false, byId: {} });
     try { await detect(q, st => { if (TASK && TASK.q === q) render(st); }); }
     catch (e) { render({ provs: [], rows: [], blocked: 0, done: true, none: false, byId: {}, err: 1 }); }
   }
+  window.cvOpenNkiriMatch = function (i) {
+    const m = TASK && TASK.state && TASK.state.catalogueMatches && TASK.state.catalogueMatches[i];
+    if (!m || !m.sourceUrl) return toast('Nkiri listing is no longer available.');
+    try { const u = new URL(m.sourceUrl); if (!/(^|\.)thenkiri\.com$|(^|\.)nkiri\.ink$/i.test(u.hostname)) return toast('Untrusted source URL blocked.'); window.open(u.href, '_blank', 'noopener'); }
+    catch (e) { toast('Could not open Nkiri listing.'); }
+  };
   window.cvDetAgain = () => { if (!TASK) return; CACHE.delete([TASK.q.id, TASK.q.season || '', TASK.q.episode || ''].join('|')); PCACHE = null; open(TASK.mode, TASK.t, TASK.ep); };
   window.cvDetOpen = open;
   window.cvNoVideo = function (mode, eid, tid) {
@@ -2948,15 +3068,20 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
   };
   window.cvDetGo = async function (what, i) {
     if (!TASK || !TASK.state) return; const r = TASK.state.rows[i], p = TASK.state.byId[r.provider]; if (!r || !p) return;
-    const t = TASK.t, ep = TASK.ep, label = t.type === 'movie' ? 'Movie' : (ep ? 'S' + ep.season + ' E' + ep.episode : 'Episode');
+    const t = TASK.t, ep = TASK.film ? null : TASK.ep, label = (TASK.film || t.type === 'movie') ? 'Movie' : (ep ? 'S' + ep.season + ' E' + ep.episode : 'Episode');
     if (what === 'watch') {
-      let url; try { url = await withTimeout(p.fresh(r.ref, 'watch'), 12000); } catch (e) { toast('This source could not give a link: ' + String(e.message || e).slice(0, 60)); return; }
+      // Show the player immediately while the provider returns a fresh URL.
       shut(); const w = document.getElementById('watch'); w.classList.add('open'); w.scrollTop = 0;
-      w.innerHTML = '<div class="wi"><div class="wv" id="wv"><video id="vp" playsinline autoplay></video>' + pcHTML(false) + '</div><div class="pad"><h2 class="wh mt">' + E(t.title) + '</h2><p class="s mt">' + E(label) + ' | ' + E(r.label) + ' | ' + E(r.providerName) + ' · ' + E(licName(r.licenseUrl, r.licenseText)) + '</p></div></div>';
+      w.innerHTML = '<div class="wi"><div class="wv" id="wv"><video id="vp" playsinline preload="metadata"></video>' + pcHTML(false) + '<div id="cvExtLoading" style="position:absolute;inset:0;display:grid;place-items:center;background:#05070bcc;color:#fff;font-size:14px;z-index:3">Connecting to source…</div></div><div class="pad"><h2 class="wh mt">' + E(t.title) + '</h2><p class="s mt">' + E(label) + ' | ' + E(r.label) + ' | ' + E(r.providerName) + ' · ' + E(licName(r.licenseUrl, r.licenseText)) + '</p></div></div>';
       initPlayer(); const ptl = document.getElementById('ptl'); if (ptl) ptl.textContent = t.title;
-      const v = document.getElementById('vp'); let retried = false;
-      v.addEventListener('error', async () => { if (retried) { toast('This source stopped working. Try another one.'); return; } retried = true; try { const u2 = await withTimeout(p.fresh(r.ref, 'watch'), 12000); const at = v.currentTime || 0; v.src = u2; v.currentTime = at; v.play().catch(() => { }); } catch (e) { toast('This source stopped working. Try another one.'); } });   // expired link: ask the provider for a new one, once
-      v.src = url; return;
+      const v = document.getElementById('vp'), loading = document.getElementById('cvExtLoading'); let retried = false, started = false;
+      const clearLoading = () => { if (loading) loading.remove(); };
+      v.addEventListener('playing', () => { started = true; clearLoading(); }, { once: true });
+      v.addEventListener('canplay', () => { if (!started) clearLoading(); }, { once: true });
+      v.addEventListener('error', async () => { if (retried) { clearLoading(); toast('This format cannot play in this browser. Try MP4/WebM or download it.'); return; } retried = true; try { const u2 = await withTimeout(p.fresh(r.ref, 'watch'), 8000); const at = v.currentTime || 0; v.src = u2; v.load(); if (at) v.currentTime = at; v.play().catch(() => { }); } catch (e) { clearLoading(); toast('This source stopped working. Try another one.'); } });
+      try { const url = await withTimeout(p.fresh(r.ref, 'watch'), 8000); if (!document.getElementById('vp')) return; v.src = url; v.load(); const startedPlay = v.play(); if (startedPlay && startedPlay.catch) startedPlay.catch(() => { if (loading) loading.textContent = 'Tap the video to start playback'; }); }
+      catch (e) { clearLoading(); toast('This source could not start: ' + String(e.message || e).slice(0, 70)); }
+      return;
     }
     if (!window.cvDlAddExt) return toast('Downloads are not ready yet.');
     const id = 'ext:' + r.provider + ':' + r.itemId + ':' + r.key;
