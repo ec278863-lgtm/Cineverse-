@@ -148,9 +148,9 @@ const sb=supabase.createClient('https://nvxwjeosbzqcehpwvvwh.supabase.co','sb_pu
 let ST={q:'best',auto:true,next:true,pip:true,saver:false,snd:true,subOn:true,subSize:'m',subColor:'w',subBg:true,lang:'',step:10,push:false,pushAsk:0};try{Object.assign(ST,JSON.parse(localStorage.getItem('cv-st')||'{}'))}catch(e){}
 const setS=(k,v)=>{ST[k]=v;try{localStorage.setItem('cv-st',JSON.stringify(ST))}catch(e){}};let EPS=[],DL={};
 const S={sf:false,st:'All',fl:{},loaded:false,k:'',lb:'home',titles:[],tab:'Trending',nav:'home',list:null,q:'',user:null,admin:false,wl:new Set(),ad:null};let L={};
-const AD_CLIENT='',AD_SLOT='';
-const adU=()=>AD_CLIENT?`<ins class="adsbygoogle" style="display:block;margin:16px 14px 0" data-ad-client="${AD_CLIENT}" data-ad-slot="${AD_SLOT}" data-ad-format="auto" data-full-width-responsive="true"></ins>`:'';
-const pushAds=()=>{if(AD_CLIENT)document.querySelectorAll('ins.adsbygoogle:not([data-done])').forEach(e=>{e.dataset.done=1;try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(x){}})};
+const AD_CLIENT='ca-pub-4031231954162326',AD_SLOT='';
+const adU=()=>(AD_CLIENT&&AD_SLOT)?`<ins class="adsbygoogle" style="display:block;margin:16px 14px 0" data-ad-client="${AD_CLIENT}" data-ad-slot="${AD_SLOT}" data-ad-format="auto" data-full-width-responsive="true"></ins>`:'';
+const pushAds=()=>{if(AD_CLIENT&&AD_SLOT)document.querySelectorAll('ins.adsbygoogle:not([data-done])').forEach(e=>{e.dataset.done=1;try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(x){}})};
 const QO=['360p','480p','720p','1080p','4k'],TABS=['Trending','Movie','TV','Anime','Kids'];
 const $=s=>document.querySelector(s),esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bg=u=>u?`--u:url('${esc(u)}')`:'',byId=id=>S.titles.find(t=>t.id===id);
@@ -232,7 +232,7 @@ async function openT(id){const t=byId(id);if(!t)return;CUR=t;S.wt='fy';const w=$
  const {data:A0}=e.length?await sb.from('cv_video_assets').select('episode_id,size_bytes').in('episode_id',e.map(x=>x.id)):{data:[]};
  const ser=t.type!=='movie'&&e.length>1,ns=new Set(e.map(x=>x.season)).size;
  const mt=[t.type==='movie'?'Movie':t.type==='anime'?'Anime':'TV',t.release_year,t.country,(t.genres||[])[0],ser?ns+(ns>1?' seasons':' season'):(t.runtime_minutes?t.runtime_minutes+' min':''),t.maturity_rating].filter(Boolean).map(esc).join(' | ');
- w.innerHTML=`<div class="wi"><div class="wv" id="wv" style="${bg(t.backdrop_url||t.poster_url)}"><video id="vp" playsinline></video>${e.length?pcHTML(t.allow_download):'<button class="bk" onclick="closeW()">‹</button><div class="nv">No video uploaded yet<br><button class="btn g" style="margin-top:10px" onclick="cvNoVideo(\'watch\',null,CUR&&CUR.id)">Find on authorised sources</button></div>'}</div>
+ w.innerHTML=`<div class="wi"><div class="wv" id="wv" style="${bg(t.backdrop_url||t.poster_url)}"><video id="vp" playsinline></video>${e.length?pcHTML(t.allow_download):'<button class="bk" onclick="closeW()">‹</button><div class="nv">No video uploaded yet<br><button class="btn g" style="margin-top:10px" onclick="cvNoVideo(\'watch\',null,CUR&&CUR.id)">Search for a video</button></div>'}</div>
  <div class="pad"><h2 class="wh mt">${esc(t.title)}</h2><p class="s mt">${mt}</p>
  <div class="wb"><button class="pill" onclick="tgD()"><span class="mi2" style="${bg(t.poster_url)}"></span>Details</button>${t.allow_download&&e.length?`<button class="pill" onclick="dlg('${id}')">⇩ Download more</button>`:''}<button class="pill" id="wb" onclick="wl('${id}')">${S.wl.has(id)?'✓ My List':'+ My List'}</button></div>
  ${typeof ratingHTML==='function'?ratingHTML(t.id):''}<div id="dt" class="doc" style="display:none">${t.description?`<p>${esc(t.description)}</p>`:''}${t.director?`<p>Director: ${esc(t.director)}</p>`:''}${(t.cast_names||[]).length?`<p>Cast: ${esc(t.cast_names.join(', '))}</p>`:''}${t.maturity_rating?`<p>Age rating: ${esc(t.maturity_rating)}</p>`:''}</div><div id="qs"></div>${adSlot('title_page')}
@@ -1653,7 +1653,7 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
 
 
   /* ================= SPONSOR BANNERS: counting, rotation, report, "Advertise" page ================= */
-  const SLOT_NAME = { home_banner: 'Home, top of page', between_rows: 'Home, between movie rows', title_page: 'Movie page', footer: 'Home, bottom', pre_roll: 'Before video (not live yet)' };
+  const SLOT_NAME = { home_banner: 'Home, top of page', between_rows: 'Home, between movie rows', title_page: 'Movie page', footer: 'Home, bottom', pre_roll: 'Before video (web: every 2nd video)' };
   let AH = {}; try { AH = JSON.parse(lsGet('cv-adh') || '{}') || {}; } catch (e) { AH = {}; }
   const ahSave = () => lsSet('cv-adh', JSON.stringify(AH));
   const seen = {}, tapT = {};
@@ -3012,7 +3012,7 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
     if (!TASK) return; TASK.state = state;
     const sb = document.getElementById('sb'); if (!sb) return;
     const t = TASK.t, ep = TASK.film ? null : TASK.ep, rows = state.rows, multi = new Set(rows.map(r => r.provider + r.itemId)).size > 1;
-    const chips = state.provs.map(p => '<span>' + E(p.name) + ' · ' + (p.st === 'run' ? 'searching…' : p.st === 'ok' ? p.n + ' found' : p.st === 'blocked' ? 'not licensed' : p.st === 'empty' ? 'no match' : 'unavailable') + '</span>').join('');
+    const chips = state.provs.map(p => '<span>' + E(p.name) + ' · ' + (p.st === 'run' ? 'searching…' : p.st === 'ok' ? p.n + ' found' : p.st === 'blocked' ? (p.id === 'nkiri_catalogue' ? 'title match' : 'unavailable') : p.st === 'empty' ? 'no match' : 'unavailable') + '</span>').join('');
     let list = '', lastKey = '';
     rows.forEach((r, i) => {
       const k = r.provider + r.itemId;
@@ -3020,21 +3020,22 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
       const subs = r.subs && r.subs.length ? r.subs.join(', ') : 'none listed';
       list += '<div class="cvd-row"><div><b>' + E(r.label) + ' · ' + E(r.format || 'video') + ' · ' + fmtSize(r.size) + '</b><br><small>' + E(r.providerName) + ' · Audio: ' + E(r.lang || 'not listed') + ' · Subtitles: ' + E(subs) + '<br>' + E(licName(r.licenseUrl, r.licenseText)) + ' · Available (listed just now)' + (r.yearUnknown ? '<br><span class="cvd-warn">Release year not listed. Check it is the right film.</span>' : '') + '</small></div><div class="cvd-act">' + (r.canPlay === false ? '' : '<button class="pill" type="button" onclick="cvDetGo(\'watch\',' + i + ')">▶</button>') + (t.allow_download === false || r.canDownload === false ? '' : '<button class="pill" type="button" onclick="cvDetGo(\'download\',' + i + ')">⇩</button>') + '</div></div>';
     });
-    const catalogueList = (state.catalogueMatches || []).slice(0, 4).map((m, i) => '<div class="cvd-row"><div><b>' + E(m.title) + (m.year ? ' (' + E(m.year) + ')' : '') + '</b><br><small>Nkiri catalogue match · no authorised in-app playback URL verified</small></div><div class="cvd-act"><button class="pill" type="button" onclick="cvOpenNkiriMatch(' + i + ')">View listing</button></div></div>').join('');
+    // Catalogue-only matches are kept internal; never send CineVerse users to an external listing.
+    const catalogueList = '';
     let status = '';
     if (!state.done) status = '<p class="s mt">Searching available sources…</p>';
     else if (state.none) status = '<p class="msg" style="margin:10px 0">No external sources are switched on in CineVerse right now.</p>';
     else if (!rows.length) {
       const allFail = state.provs.length && state.provs.every(p => p.st === 'fail');
-      status = '<p class="msg" style="margin:10px 0">' + (allFail ? 'Source unavailable. Check your connection and try again.' : state.catalogueMatches && state.catalogueMatches.length ? 'Nkiri has matching catalogue listings, but CineVerse cannot play or download them until an authorised media feed is available.' : state.blocked ? 'A copy exists elsewhere, but its licence does not allow CineVerse to share it, so it was not used.' : 'No authorised source has this ' + (TASK.film || t.type === 'movie' ? 'movie' : 'episode') + ' yet.') + '</p><button class="btn g" type="button" onclick="cvDetAgain()">' + (allFail ? 'Try again' : 'Check again') + '</button>';
+      status = '<p class="msg" style="margin:10px 0">' + (allFail ? 'Source unavailable. Check your connection and try again.' : state.catalogueMatches && state.catalogueMatches.length ? 'We found a matching title, but no playable video is available inside CineVerse yet.' : state.blocked ? 'No playable video is available inside CineVerse right now.' : 'No video is available inside CineVerse for this ' + (TASK.film || t.type === 'movie' ? 'movie' : 'episode') + ' yet.') + '</p><button class="btn g" type="button" onclick="cvDetAgain()">' + (allFail ? 'Try again' : 'Check again') + '</button>';
     }
-    sb.innerHTML = '<div class="pad"><div class="sec" style="padding-left:0"><h3>Resource Detector</h3><a onclick="shut()">Close</a></div><b>' + E(t.title) + '</b>' + (ep ? ' <small>S' + ep.season + ' E' + ep.episode + '</small>' : '') + '<div class="cvd-p"><span>CineVerse library · none uploaded</span>' + chips + '</div>' + status + '<div id="cvd-provider-diagnostics"></div>' + catalogueList + list + (state.done && rows.length ? '<p class="s mt">Only sources that license their films for sharing are listed.</p>' : '') + '</div>';
+    sb.innerHTML = '<div class="pad"><div class="sec" style="padding-left:0"><h3>Resource Detector</h3><a onclick="shut()">Close</a></div><b>' + E(t.title) + '</b>' + (ep ? ' <small>S' + ep.season + ' E' + ep.episode + '</small>' : '') + '<div class="cvd-p"><span>CineVerse library · none uploaded</span>' + chips + '</div>' + status + '<div id="cvd-provider-diagnostics"></div>' + catalogueList + list + (state.done && rows.length ? '<p class="s mt">Available videos are shown here when a playable source is ready.</p>' : '') + '</div>';
     if (state.done && window.cvDetectorDiagnostics) window.cvDetectorDiagnostics(false).then(info => {
       if (!TASK || TASK.state !== state) return;
       const box = document.getElementById('cvd-provider-diagnostics'); if (!box) return;
-      const skipped = (info.skippedProviders || []).map(x => E(x.name || x.id) + ': ' + E(x.reason)).join('<br>');
-      box.innerHTML = (info.configurationMessage ? '<p class="s mt">Provider configuration: ' + E(info.configurationMessage) + '</p>' : '') +
-        (skipped ? '<p class="s mt">Providers not loaded:<br>' + skipped + '</p>' : '');
+      // Provider diagnostics stay available through cvDetectorDiagnostics() for admins/developers;
+      // never expose raw database/schema errors in the customer-facing detector.
+      box.innerHTML = '';
     }).catch(() => {});
   }
   function isStandaloneFilm(t, ep) {
@@ -3051,12 +3052,7 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
     try { await detect(q, st => { if (TASK && TASK.q === q) render(st); }); }
     catch (e) { render({ provs: [], rows: [], blocked: 0, done: true, none: false, byId: {}, err: 1 }); }
   }
-  window.cvOpenNkiriMatch = function (i) {
-    const m = TASK && TASK.state && TASK.state.catalogueMatches && TASK.state.catalogueMatches[i];
-    if (!m || !m.sourceUrl) return toast('Nkiri listing is no longer available.');
-    try { const u = new URL(m.sourceUrl); if (!/(^|\.)thenkiri\.com$|(^|\.)nkiri\.ink$/i.test(u.hostname)) return toast('Untrusted source URL blocked.'); window.open(u.href, '_blank', 'noopener'); }
-    catch (e) { toast('Could not open Nkiri listing.'); }
-  };
+  // Nkiri is discovery-only in this build; no external listing navigation is exposed.
   window.cvDetAgain = () => { if (!TASK) return; CACHE.delete([TASK.q.id, TASK.q.season || '', TASK.q.episode || ''].join('|')); PCACHE = null; open(TASK.mode, TASK.t, TASK.ep); };
   window.cvDetOpen = open;
   window.cvNoVideo = function (mode, eid, tid) {
@@ -3089,6 +3085,58 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
     if (added) shut();
   };
   window.cvSourcesHealth = async () => { const out = {}; for (const p of await getProviders()) { try { out[p.id] = (await withTimeout(p.health(), 8000)) ? 'ok' : 'down'; } catch (e) { out[p.id] = 'down: ' + (e.message || e); } } return out; };
+})();
+</script>
+<script id="cv-web-ads">
+/* CineVerse web ads: pre-roll sponsor before videos + AdSense loader. Mirrors the Android interstitial rules. */
+(function () {
+  if (window.cvWebAds) return;
+  const CFG = k => { try { return window.cvCfgGet ? window.cvCfgGet(k) : undefined; } catch (e) { return undefined; } };
+  const ls = { g: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, s: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
+  const isNative = () => { try { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) { return false; } };
+  const today = () => new Date().toISOString().slice(0, 10);
+  const dayN = () => { const v = String(ls.g('cv-wpre-d') || '').split(':'); return v[0] === today() ? (+v[1] || 0) : 0; };
+  let plays = 0, last = 0, busy = false;
+
+  /* 1) AdSense: loads only after you fill AD_CLIENT / AD_SLOT near the top of the app script */
+  try { if (typeof AD_CLIENT !== 'undefined' && AD_CLIENT && !document.querySelector('script[data-cv-adsense]')) { const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous'; s.dataset.cvAdsense = 1; s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(AD_CLIENT); document.head.appendChild(s); } } catch (e) { }
+
+  /* 2) Rules: same switches the Android interstitial uses, so one remote config controls both */
+  function allowed() {
+    if (isNative() || busy) return false;
+    if (window.cvPrem && window.cvPrem.noSponsor && window.cvPrem.noSponsor()) return false;   // Premium: no ads
+    if (CFG('ads_enabled') === false || CFG('interstitial_enabled') === false) return false;
+    if (++plays % Math.max(1, +CFG('interstitial_every_n_videos') || 2) !== 0) return false;  // every Nth video
+    if (Date.now() - last < Math.max(30, +CFG('interstitial_min_gap_seconds') || 60) * 1000) return false;
+    const cap = +CFG('interstitial_max_per_day') || 0; if (cap && dayN() >= cap) return false;
+    return true;
+  }
+
+  /* 3) The pre-roll: a sponsor from slot "pre_roll" (falls back to "title_page"), skippable after 5s, never blocks if none */
+  function show() {
+    return new Promise(res => {
+      const a = (typeof adPick === 'function') && (adPick('pre_roll') || adPick('title_page')) || null;
+      busy = true;
+      const o = document.createElement('div');
+      o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px';
+      const house = '<div style="width:min(92vw,520px);box-sizing:border-box;padding:28px 22px;border-radius:14px;text-align:center;color:#fff;background:linear-gradient(135deg,#1b2340,#7c3aed)"><div style="font-size:11px;letter-spacing:1px;opacity:.7">CINEVERSE</div><div style="font-size:22px;font-weight:800;margin:8px 0">Watch without ads</div><div style="opacity:.85;margin-bottom:16px">Go Premium: no ads, HD, more downloads.</div><button type="button" id="cv-hp" style="padding:10px 18px;border-radius:999px;border:0;font-weight:700">See Premium</button></div>';
+      o.innerHTML = (a ? '<div style="width:min(92vw,520px)">' + adHtml(a) + '</div>' : house) + '<button type="button" id="cv-sk" disabled style="padding:10px 18px;border-radius:999px;border:0;font-weight:700;opacity:.6"></button>';
+      const hp = o.querySelector('#cv-hp'); if (hp) hp.onclick = () => { try { closeW(); nav('prem'); } catch (e) { } done('prem'); };
+      const b = o.querySelector('#cv-sk'); let n = 5;
+      const done = v => { clearInterval(t); o.remove(); busy = false; last = Date.now(); ls.s('cv-wpre-d', today() + ':' + (dayN() + 1)); res(v); };
+      const t = setInterval(() => { n--; if (n > 0) b.textContent = 'Skip in ' + n; else { b.disabled = false; b.style.opacity = 1; b.textContent = 'Continue to video'; clearInterval(t); } }, 1000);
+      b.textContent = 'Skip in ' + n; b.onclick = done;
+      document.body.appendChild(o);
+      setTimeout(() => { if (busy) done(); }, 30000);   // safety: never trap the viewer
+    });
+  }
+
+  /* 4) Hook play() the same way the Android build does */
+  if (typeof play === 'function') {
+    const p0 = play;
+    play = async function () { try { if (allowed() && (await show()) === 'prem') return; } catch (e) { busy = false; } return p0.apply(this, arguments); };
+  }
+  window.cvWebAds = { show, allowed };
 })();
 </script>
 </body></html>
