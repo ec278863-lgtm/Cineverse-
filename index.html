@@ -2896,6 +2896,11 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
     const sb = document.getElementById('sb'); if (!sb) return;
     const t = TASK.t, ep = TASK.ep, rows = state.rows, multi = new Set(rows.map(r => r.provider + r.itemId)).size > 1;
     const chips = state.provs.map(p => '<span>' + E(p.name) + ' · ' + (p.st === 'run' ? 'searching…' : p.st === 'ok' ? p.n + ' found' : p.st === 'blocked' ? 'not licensed' : p.st === 'empty' ? 'no match' : 'unavailable') + '</span>').join('');
+    const animeMeta = [t.type, t.genre, ...(Array.isArray(t.genres) ? t.genres : []), t.category, t.content_type].filter(Boolean).join(' ');
+    const isAnime = /anime/i.test(animeMeta);
+    const externalSource = isAnime
+      ? '<div class="cvd-h">External anime source</div><div class="cvd-row"><div><b>Gotakuplay.nl</b><br><small>Opens the external site in a separate tab. CineVerse cannot verify its catalogue, licence or playback links.</small></div><div class="cvd-act"><a class="pill" href="https://gotakuplay.nl/" target="_blank" rel="noopener noreferrer">Open ↗</a></div></div>'
+      : '<div class="cvd-h">External movie source</div><div class="cvd-row"><div><b>FZMovies.com</b><br><small>Opens the external site in a separate tab. CineVerse cannot verify its catalogue, licence or playback links.</small></div><div class="cvd-act"><a class="pill" href="https://fzmovies.com/" target="_blank" rel="noopener noreferrer">Open ↗</a></div></div>';
     let list = '', lastKey = '';
     rows.forEach((r, i) => {
       const k = r.provider + r.itemId;
@@ -2910,7 +2915,7 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
       const allFail = state.provs.length && state.provs.every(p => p.st === 'fail');
       status = '<p class="msg" style="margin:10px 0">' + (allFail ? 'Source unavailable. Check your connection and try again.' : state.blocked ? 'A copy exists elsewhere, but its licence does not allow CineVerse to share it, so it was not used.' : 'No authorised source has this ' + (t.type === 'movie' ? 'movie' : 'episode') + ' yet.') + '</p><button class="btn g" type="button" onclick="cvDetAgain()">' + (allFail ? 'Try again' : 'Check again') + '</button>';
     }
-    sb.innerHTML = '<div class="pad"><div class="sec" style="padding-left:0"><h3>Resource Detector</h3><a onclick="shut()">Close</a></div><b>' + E(t.title) + '</b>' + (ep ? ' <small>S' + ep.season + ' E' + ep.episode + '</small>' : '') + '<div class="cvd-p"><span>CineVerse library · none uploaded</span>' + chips + '</div>' + status + list + (state.done && rows.length ? '<p class="s mt">Only sources that license their films for sharing are listed.</p>' : '') + '</div>';
+    sb.innerHTML = '<div class="pad"><div class="sec" style="padding-left:0"><h3>Resource Detector</h3><a onclick="shut()">Close</a></div><b>' + E(t.title) + '</b>' + (ep ? ' <small>S' + ep.season + ' E' + ep.episode + '</small>' : '') + '<div class="cvd-p"><span>CineVerse library · none uploaded</span>' + chips + '</div>' + status + list + externalSource + '<p class="s mt">External websites open separately. Their content is not imported into CineVerse, and their licences and safety have not been verified.</p>' + (state.done && rows.length ? '<p class="s mt">Only sources that license their films for sharing are listed.</p>' : '') + '</div>';
   }
   async function open(mode, t, ep) {
     TASK = { mode, t, ep }; const sh = document.getElementById('sheet'); if (sh) sh.classList.add('open');
