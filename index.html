@@ -210,8 +210,8 @@ async function dlg(id){const t=byId(id);if(!t)return;$('#sheet').classList.add('
  const {data:E}=await sb.from('cv_episodes').select('id,season,episode,name').eq('title_id',id).order('season').order('episode');const e=E||[];EPS=e;
  const {data:A}=e.length?await sb.from('cv_video_assets').select('id,episode_id,quality,storage_path,size_bytes,provider').in('episode_id',e.map(x=>x.id)):{data:[]};
  DL={t,e,A:A||[]};const Q=[...new Set(DL.A.map(a=>a.quality))].sort((a,b)=>QO.indexOf(a)-QO.indexOf(b));DL.Q=Q;DL.q=Q.includes(ST.q)?ST.q:Q[Q.length-1];dlr()}
-function dlr(){const {t,e,A,Q,q}=DL;if(!Q.length){$('#sb').innerHTML='<div class="pad"><div class="sec"><h3>Download</h3><a onclick="shut()">Close</a></div><p class="msg">No video uploaded yet.</p></div>';return}
- $('#sb').innerHTML=`<div class="pad"><div class="sec" style="padding-left:0"><h3>Download</h3><a onclick="shut()">Close</a></div><b>${esc(t.title)}</b><div class="chips mt">${Q.map(x=>`<span class="${x===q?'on':''}" onclick="DL.q='${x}';dlr()">${x}</span>`).join('')}</div>${e.filter(x=>A.some(a=>a.episode_id===x.id&&a.quality===q)).map(x=>`<label class="ep"><span>${t.type==='movie'?'Movie':'S'+x.season+' E'+x.episode}${x.name?' · '+esc(x.name):''}</span><input type="checkbox" data-e="${x.id}" checked></label>`).join('')}<button class="btn mt" style="width:100%" onclick="dgo()">⇩ Download selected</button></div>`}
+function dlr(){const {t,e,A,Q,q}=DL;if(!Q.length){if(window.cvNoVideo)return window.cvNoVideo('download',null,t.id);$('#sb').innerHTML='<div class="pad"><div class="sec"><h3>Download</h3><a onclick="shut()">Close</a></div><p class="msg">No video uploaded yet.</p></div>';return}
+ $('#sb').innerHTML=`<div class="pad"><div class="sec" style="padding-left:0"><h3>Download</h3><a onclick="shut()">Close</a></div><b>${esc(t.title)}</b> <a onclick="cvNoVideo(\'download\',null,\'${t.id}\')" style="float:right;color:var(--a);font-size:13px">More sources</a><div class="chips mt">${Q.map(x=>`<span class="${x===q?'on':''}" onclick="DL.q='${x}';dlr()">${x}</span>`).join('')}</div>${e.filter(x=>A.some(a=>a.episode_id===x.id&&a.quality===q)).map(x=>`<label class="ep"><span>${t.type==='movie'?'Movie':'S'+x.season+' E'+x.episode}${x.name?' · '+esc(x.name):''}</span><input type="checkbox" data-e="${x.id}" checked></label>`).join('')}<button class="btn mt" style="width:100%" onclick="dgo()">⇩ Download selected</button></div>`}
 async function dgo(){const ids=[...document.querySelectorAll('[data-e]:checked')].map(x=>x.dataset.e);if(!ids.length)return toast('Select at least one.');if(!window.caches)return toast("This browser can't save downloads inside the site. Try Chrome, Edge, Firefox or Safari over https.");
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  const c=await caches.open('cv-dl'),{t,e}=DL;shut();
@@ -232,7 +232,7 @@ async function openT(id){const t=byId(id);if(!t)return;CUR=t;S.wt='fy';const w=$
  const {data:A0}=e.length?await sb.from('cv_video_assets').select('episode_id,size_bytes').in('episode_id',e.map(x=>x.id)):{data:[]};
  const ser=t.type!=='movie'&&e.length>1,ns=new Set(e.map(x=>x.season)).size;
  const mt=[t.type==='movie'?'Movie':t.type==='anime'?'Anime':'TV',t.release_year,t.country,(t.genres||[])[0],ser?ns+(ns>1?' seasons':' season'):(t.runtime_minutes?t.runtime_minutes+' min':''),t.maturity_rating].filter(Boolean).map(esc).join(' | ');
- w.innerHTML=`<div class="wi"><div class="wv" id="wv" style="${bg(t.backdrop_url||t.poster_url)}"><video id="vp" playsinline></video>${e.length?pcHTML(t.allow_download):'<button class="bk" onclick="closeW()">‹</button><div class="nv">No video uploaded yet</div>'}</div>
+ w.innerHTML=`<div class="wi"><div class="wv" id="wv" style="${bg(t.backdrop_url||t.poster_url)}"><video id="vp" playsinline></video>${e.length?pcHTML(t.allow_download):'<button class="bk" onclick="closeW()">‹</button><div class="nv">No video uploaded yet<br><button class="btn g" style="margin-top:10px" onclick="cvNoVideo(\'watch\',null,CUR&&CUR.id)">Find on authorised sources</button></div>'}</div>
  <div class="pad"><h2 class="wh mt">${esc(t.title)}</h2><p class="s mt">${mt}</p>
  <div class="wb"><button class="pill" onclick="tgD()"><span class="mi2" style="${bg(t.poster_url)}"></span>Details</button>${t.allow_download&&e.length?`<button class="pill" onclick="dlg('${id}')">⇩ Download more</button>`:''}<button class="pill" id="wb" onclick="wl('${id}')">${S.wl.has(id)?'✓ My List':'+ My List'}</button></div>
  ${typeof ratingHTML==='function'?ratingHTML(t.id):''}<div id="dt" class="doc" style="display:none">${t.description?`<p>${esc(t.description)}</p>`:''}${t.director?`<p>Director: ${esc(t.director)}</p>`:''}${(t.cast_names||[]).length?`<p>Cast: ${esc(t.cast_names.join(', '))}</p>`:''}${t.maturity_rating?`<p>Age rating: ${esc(t.maturity_rating)}</p>`:''}</div><div id="qs"></div>${adSlot('title_page')}
@@ -247,12 +247,12 @@ async function loadC(){const el=$('#wc');el.innerHTML='<p class="msg">Loading…
  el.innerHTML=(S.user?`<div class="pad"><textarea class="f" id="cb" maxlength="500" placeholder="Write a comment…"></textarea><button class="btn mt" onclick="postC()">Post</button></div>`:'<p class="msg">Sign in to comment.</p>')+(data&&data.length?data.map(c=>`<div class="cmt"><b>${esc(c.name)}</b> <span class="s">${esc(new Date(c.created_at).toLocaleDateString())}</span><p>${esc(c.body)}</p>${S.user&&c.user_id!==S.user.id?`<a class="s" onclick="cvRepC('${c.id}')" style="margin-right:12px">Report</a>`:''}${S.user&&(c.user_id===S.user.id||S.admin)?`<a class="s" onclick="delC('${c.id}')">Delete</a>`:''}</div>`).join(''):'<p class="msg">No comments yet. Be the first.</p>')}
 async function postC(){const b=$('#cb').value.trim();if(!b)return;const nm=((S.user.user_metadata||{}).name||(S.user.email||'').split('@')[0]).slice(0,50);const {error}=await sb.from('cv_comments').insert({title_id:CUR.id,user_id:S.user.id,name:nm,body:b});if(error)return toast(error.message);loadC()}
 async function delC(id){if(!confirm('Delete this comment?'))return;await sb.from('cv_comments').delete().eq('id',id);loadC()}
-const VU={};async function vurl(a){const k=a.id,n=Date.now();if(VU[k]&&n-VU[k].t<3000000)return VU[k].u;let u='';if(a.provider==='b2'){const {data,error}=await sb.functions.invoke('cv-b2',{body:{action:'get',asset_id:a.id}});if(error||!data||!data.url){toast('Could not load video.');return''}u=data.url}else u=(await src(a.storage_path))||'';if(u){VU[k]={u,t:n};try{const o=new URL(u).origin;if(!document.querySelector('link[data-pc="'+o+'"]')){const l=document.createElement('link');l.rel='preconnect';l.href=o;l.setAttribute('data-pc',o);document.head.appendChild(l)}}catch(e){}}return u}
+const VU={};async function vurl(a){if(a&&a.provider==='ext'){if(a.src&&window.cvFreshUrl)return await window.cvFreshUrl(a);if(a.url)return a.url}const k=a.id,n=Date.now();if(VU[k]&&n-VU[k].t<3000000)return VU[k].u;let u='';if(a.provider==='b2'){const {data,error}=await sb.functions.invoke('cv-b2',{body:{action:'get',asset_id:a.id}});if(error||!data||!data.url){toast('Could not load video.');return''}u=data.url}else u=(await src(a.storage_path))||'';if(u){VU[k]={u,t:n};try{const o=new URL(u).origin;if(!document.querySelector('link[data-pc="'+o+'"]')){const l=document.createElement('link');l.rel='preconnect';l.href=o;l.setAttribute('data-pc',o);document.head.appendChild(l)}}catch(e){}}return u}
 async function rmA(l){const sp=l.filter(a=>a.provider!=='b2').map(a=>a.storage_path);await rmF('cv-media',sp);for(const a of l.filter(a=>a.provider==='b2')){const {data,error}=await sb.functions.invoke('cv-b2',{body:{action:'delete',key:a.storage_path}});if(error||!(data&&data.ok))throw new Error('could not delete the file from Backblaze B2')}}
 function putB2(u,f){return new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('PUT',u);x.setRequestHeader('Content-Type',f.type||'video/mp4');x.upload.onprogress=e=>{if(e.lengthComputable)upUI('Uploading '+Math.floor(e.loaded*100/e.total)+'%… keep this page open',e.loaded*100/e.total)};x.onload=()=>x.status<300?ok():no(new Error('storage error '+x.status));x.onerror=()=>no(new Error('network or CORS error. Check the bucket CORS setting'));x.send(f)})}
 async function assets(eid){const {data}=await sb.from('cv_video_assets').select('id,quality,storage_path,provider').eq('episode_id',eid);return(data||[]).sort((a,b)=>QO.indexOf(b.quality)-QO.indexOf(a.quality))}
 async function src(p,t,opt){const {data,error}=await sb.storage.from('cv-media').createSignedUrl(p,3600,opt);if(error)return toast('Could not load video.');return data.signedUrl}
-async function play(eid){A=await assets(eid);if(!A.length){toast('No video uploaded yet.');return}const v=$('#vp');if(!v)return;v.style.display='block';document.querySelectorAll('.ec').forEach(c=>c.classList.toggle('on',c.id==='ec-'+eid));pLoad(eid);
+async function play(eid){A=await assets(eid);if(!A.length){if(window.cvNoVideo)return window.cvNoVideo('watch',eid);toast('No video uploaded yet.');return}const v=$('#vp');if(!v)return;v.style.display='block';document.querySelectorAll('.ec').forEach(c=>c.classList.toggle('on',c.id==='ec-'+eid));pLoad(eid);
  let i0=0;if(ST.saver||(navigator.connection&&(navigator.connection.saveData||/2g|3g/.test(navigator.connection.effectiveType||'')||navigator.connection.downlink<1.5||navigator.connection.rtt>600))){const j=A.findIndex(a=>QO.indexOf(a.quality)<=1);if(j>=0)i0=j}
  $('#qs').innerHTML=A.length>1?`<select class="f" id="ql">${A.map((a,i)=>`<option value="${i}" ${i===i0?'selected':''}>${a.quality}</option>`).join('')}</select>`:'';
  const start=S.user?sb.from('cv_watch_progress').select('position_seconds,completed').eq('user_id',S.user.id).eq('episode_id',eid).maybeSingle().then(r=>{const data=r.data;return data&&!data.completed&&ST.auto?data.position_seconds:0},()=>0):0;if(S.user)fire(sb.rpc('cv_record_view',{p_title:CUR.id}));
@@ -260,7 +260,7 @@ async function play(eid){A=await assets(eid);if(!A.length){toast('No video uploa
  if($('#ql'))$('#ql').onchange=e=>{P.qi=+e.target.value;set(P.qi,v.currentTime)};P.A=A;P.qi=i0;P.setQ=i=>{P.qi=i;const q=$('#ql');if(q)q.value=i;set(i,v.currentTime)};set(i0,start);
  const save=done=>{if(S.user)fire(sb.from('cv_watch_progress').upsert({user_id:S.user.id,episode_id:eid,position_seconds:Math.floor(v.currentTime),completed:!!done}))};
  v.ontimeupdate=()=>{if(Date.now()-last>15000){last=Date.now();save()}};v.onpause=()=>save();v.onended=()=>{save(true);const i=EPS.findIndex(x=>x.id===eid);if(ST.next&&!P.noNext&&EPS[i+1])play(EPS[i+1].id)}}
-async function down(eid){const a=await assets(eid);if(!a.length)return toast('No video uploaded yet.');const u=await src(a[0].storage_path,0,{download:true});if(u)location.href=u}
+async function down(eid){const a=await assets(eid);if(!a.length){if(window.cvNoVideo)return window.cvNoVideo('download',eid);return toast('No video uploaded yet.')}const u=await src(a[0].storage_path,0,{download:true});if(u)location.href=u}
 async function wl(id){if(!S.user){closeW();nav('me');return toast('Sign in to save titles.')}
  if(S.wl.has(id)){await sb.from('cv_watchlist').delete().eq('user_id',S.user.id).eq('title_id',id);S.wl.delete(id)}else{await sb.from('cv_watchlist').insert({user_id:S.user.id,title_id:id});S.wl.add(id)}
  $('#wb').textContent=S.wl.has(id)?'✓ My List':'+ My List'}
@@ -340,10 +340,10 @@ const PG={
 about:`<p>CineVerse is a streaming app and website for films, series and anime. We feature titles that we own, have produced, or have written permission to show, with stories from Africa and around the world.</p><h4>What you can do</h4><p>Browse the catalogue, search by title, country or genre, rate titles, save titles to your list, download to watch offline, and continue where you stopped. Creating an account is free.</p><h4>Who runs it</h4><p>CineVerse is run by ${OWNER}.</p><h4>Our content promise</h4><p>We only publish content we have the right to show. If you are a rights holder and see something that should not be here, contact us and we will act quickly.</p>`,
 contact:`<p>For questions, feedback, account help, privacy requests or takedown requests, email <a href="mailto:${EMAIL}">${EMAIL}</a>. We aim to reply within 3 working days.</p><h4>Rights holders</h4><p>To report content you own, follow the steps in Terms &amp; Copyright.</p><h4>Advertising</h4><p>To advertise on CineVerse, open Advertise with us.</p><h4>Owner</h4><p>${OWNER}</p>`,
 privacy:`<p>Last updated: 30 October 2026. This policy covers the CineVerse Android app and website. It tells you what we collect, why, who receives it, and how you can control it.</p>
-<h4>What we collect</h4><p><b>Account data:</b> if you create an account, your email address, name and password (the password is stored securely by our provider and is never visible to us).</p><p><b>Activity in the app:</b> titles saved to My List, your watch progress and history, star ratings, comments you post, titles you request and feedback you send.</p><p><b>Basic usage counts (only if you accept):</b> a random visitor ID stored on your device so we can count visits. It is not linked to your name or email. If you choose Essential only, this ID is not created. See Cookies &amp; storage.</p><p><b>Device and ad data:</b> when ads are shown, Google AdMob may collect your device's advertising ID, IP address, device type, Android version, app version and ad interaction data.</p><p><b>Payments:</b> if you buy Premium, Paystack processes your payment (mobile money, card or bank). We receive only the payment reference, amount, plan, date and payment channel. We never see your card number or mobile money PIN.</p><p><b>Notifications:</b> if you allow them, we schedule suggestion notifications on your device. We do not need your contacts, location, microphone, camera or files.</p><p><b>Downloads and settings:</b> downloaded videos, your theme, layout and profile photo are stored on your device only.</p>
+<h4>What we collect</h4><p><b>Account data:</b> if you create an account, your email address, name and password (the password is stored securely by our provider and is never visible to us).</p><p><b>Activity in the app:</b> titles saved to My List, your watch progress and history, star ratings, comments you post, titles you request and feedback you send.</p><p><b>Basic usage counts (only if you accept):</b> a random visitor ID stored on your device so we can count visits. It is not linked to your name or email. If you choose Essential only, this ID is not created. See Cookies &amp; storage.</p><p><b>Device and ad data:</b> when ads are shown, Google AdMob may collect your device's advertising ID, IP address, device type, Android version, app version and ad interaction data.</p><p><b>Payments:</b> if you buy Premium, Paystack (website) or Google Play (Android app) processes your payment (mobile money, card, bank or Google Play). We receive only the payment reference, amount, plan, date and payment channel. We never see your card number or mobile money PIN.</p><p><b>Notifications:</b> if you allow them, we schedule suggestion notifications on your device. We do not need your contacts, location, microphone, camera or files.</p><p><b>Downloads and settings:</b> downloaded videos, your theme, layout and profile photo are stored on your device only.</p>
 <h4>How we use it</h4><p>To run your account, remember your list and progress, show the catalogue, suggest titles, count visits, keep the service secure, fix problems and show ads that help us keep CineVerse free. We do not sell your personal data.</p>
 <h4>Advertising</h4><p>CineVerse shows ads served by Google AdMob. Where the law requires, we ask for your consent before ads are requested, and you can change your choice later in Settings, under Privacy and data. You can also use non-personalised ads, or manage ad personalisation at <a href="https://adssettings.google.com">Google Ads Settings</a>. Google's use of data is explained at <a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a>.</p>
-<h4>Who receives your data</h4><p>Supabase (accounts and database), Backblaze B2 (video files), Google AdMob (ads), Paystack (Premium payments) and GitHub Pages (website hosting). They process data on our behalf under their own privacy terms.</p>
+<h4>Who receives your data</h4><p>Supabase (accounts and database), Backblaze B2 (video files), Google AdMob (ads), Paystack and Google Play (Premium payments) and GitHub Pages (website hosting). They process data on our behalf under their own privacy terms.</p>
 <h4>How long we keep it</h4><p>We keep account and activity data until you delete it or ask us to. Visit counts are kept in aggregate. Data on your device stays until you clear it or uninstall the app.</p>
 <h4>Your choices and rights</h4><p>You can clear your watch history, delete downloads, remove your profile photo, switch off notifications and manage ad privacy in Settings. You can ask us to access, correct or delete your account and data at <a href="mailto:${EMAIL}">${EMAIL}</a>, and we will respond within 30 days. In Settings, Privacy and data, Delete my account permanently removes your login and all data linked to it. Delete my CineVerse data removes only your list, history, ratings and comments. You can also request deletion by email, or see the Delete your account page. Depending on where you live you may also have the right to object to or restrict processing.</p>
 <h4>Legal basis and transfers</h4><p>Where privacy law requires a legal basis, we rely on your consent (ads, visit counting, notifications), on performing our service for you (your account, your list and Premium payments), and on our legitimate interest in keeping CineVerse secure. Our providers may process data in other countries; they apply their own safeguards.</p><h4>Children</h4><p>CineVerse is not directed at children under 13, and we do not knowingly collect their data. Some titles are for mature audiences and show a rating. If you believe a child has given us data, email us and we will delete it.</p>
@@ -1385,17 +1385,33 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
   // the admin phone always gets Google TEST ads, so you never tap your own live ads by mistake
   const liveOn = () => Date.now() < (+lsGet('cv-live') || 0);        // admin can switch LIVE ads on for 30 minutes
-  const isTest = () => { if (S.admin) lsSet('cv-adm', '1'); const adm = !!S.admin || lsGet('cv-adm') === '1'; return adm && !liveOn(); };
+  const isTest = () => { if (cfg('ads_mode') === 'test') return true; if (S.admin) lsSet('cv-adm', '1'); const adm = !!S.admin || lsGet('cv-adm') === '1'; return adm && !liveOn(); };
   let adId = '', adBad = false, intId = '', intBad = false, aoId = '', aoBad = false, aoDone = false, rwId = '', rwBad = false, plays = 0, lastInt = 0;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const bootAt = Date.now(); let adRetry = 0;
-  function cvNoAds() { return !!(window.cvPrem && window.cvPrem.noAds && window.cvPrem.noAds()); }
+  /* cvCfgAds: remote ad switches from the cv_app_config table (defaults = the old behaviour if the table is missing) */
+  const CV_CHANNEL = ((document.querySelector('meta[name="cv-channel"]') || {}).content) || 'web';   /* website | play | web: set at build time */
+  const cfg = k => { const c = window.__cvCfg; if (!c) return undefined; const own = Object.prototype.hasOwnProperty, kc = k + '_' + CV_CHANNEL; return own.call(c, kc) ? c[kc] : (own.call(c, k) ? c[k] : undefined); };
+  window.cvCfgGet = cfg; window.cvChannel = CV_CHANNEL;
+  async function cvLoadCfg() {
+    if (window.__cvCfgAt && Date.now() - window.__cvCfgAt < 600000) return;
+    window.__cvCfgAt = Date.now();
+    try {
+      const r = await Promise.race([sb.from('cv_app_config').select('key,value'), sleep(4000).then(() => null)]);
+      if (r && !r.error && Array.isArray(r.data)) { const o = {}; r.data.forEach(x => { o[x.key] = x.value; }); window.__cvCfg = o; }
+    } catch (e) { }
+  }
+  window.cvLoadCfg = () => cvLoadCfg();
+  const CV_PLATFORM = (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()) ? 'android' : 'web';
+  const dayCount = k => { const v = String(lsGet(k) || '').split(':'); return v[0] === new Date().toISOString().slice(0, 10) ? (+v[1] || 0) : 0; };
+  const dayBump = k => { try { lsSet(k, new Date().toISOString().slice(0, 10) + ':' + (dayCount(k) + 1)); } catch (e) { } };
+  function cvNoAds() { const pl = cfg('ads_platforms'), pr = cfg('ad_provider'); return !!(window.cvPrem && window.cvPrem.noAds && window.cvPrem.noAds()) || cfg('ads_enabled') === false || (Array.isArray(pl) && !pl.includes(CV_PLATFORM)) || (typeof pr === 'string' && pr && pr !== 'admob'); }   /* only the AdMob adapter exists today: another provider name switches network ads off until its adapter is added */
   function cvLocked(id) { return !!(window.cvPrem && window.cvPrem.themeLocked && window.cvPrem.themeLocked(id)); }
   window.cvAdRefresh = () => { try { adSync(); } catch (e) { } };
   let adsOK = false, optsReq = false;
   const consentP = CVN ? Promise.race([CVN.consentInit().then(r => { optsReq = !!(r && r.optionsRequired); return !(r && r.canRequestAds === false); }).catch(() => true), sleep(15000).then(() => true)]) : Promise.resolve(false);
   function adSync() {
-    if (CVN && cvNoAds()) { if (adId) { adId = ''; try { CVN.hideBanner(); } catch (e) { } } return; }
+    if (CVN && (cvNoAds() || cfg('banner_enabled') === false)) { if (adId) { adId = ''; try { CVN.hideBanner(); } catch (e) { } } return; }
     if (!CVN || adBad || !adsOK || (!aoDone && Date.now() - bootAt < 4000)) return;   // banner waits a few seconds for the app-open ad
     const want = isTest() ? AD_TEST : AD_LIVE;
     if (want === adId) return;
@@ -1410,16 +1426,16 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
     try { CVN.loadInterstitial({ id: want }).catch(() => { intBad = true; intId = ''; if (++adRetry < 9) setTimeout(() => { intBad = false; intSync(); }, 45000); }); } catch (e) { intBad = true; }
   }
   function rwSync() {
-    if (!CVN || rwBad || !adsOK || cvNoAds()) return;
+    if (!CVN || rwBad || !adsOK || cvNoAds() || cfg('rewarded_enabled') === false) return;
     const want = isTest() ? RW_TEST : RW_LIVE;
     rwId = want;
     try { CVN.loadRewarded({ id: want }).catch(() => { rwBad = true; }); } catch (e) { rwBad = true; }
   }
   /* App Open ad: full-screen pop-up when the app starts (never on the very first launch) */
   function launchAd(force) {
-    if (!CVN || aoBad || cvNoAds()) { aoDone = true; adSync(); return; }
+    if (!CVN || aoBad || cvNoAds() || cfg('app_open_enabled') === false) { aoDone = true; adSync(); return; }
     const first = !lsGet('cv-launched'); lsSet('cv-launched', '1');
-    if ((first && !force) || (force && (Date.now() - (+lsGet('cv-ao') || 0) < 4 * 3600 * 1000 || Date.now() - (+lsGet('cv-aotry') || 0) < 30 * 60000))) { aoDone = true; adSync(); return; }
+    if ((first && !force) || (force && (Date.now() - (+lsGet('cv-ao') || 0) < (+cfg('app_open_cooldown_hours') || 4) * 3600 * 1000 || Date.now() - (+lsGet('cv-aotry') || 0) < 30 * 60000))) { aoDone = true; adSync(); return; }
     lsSet('cv-aotry', String(Date.now()));
     aoDone = false; aoId = isTest() ? AO_TEST : AO_LIVE;
     try { CVN.loadAppOpen({ id: aoId }).catch(() => { aoBad = true; }); } catch (e) { aoBad = true; }
@@ -1461,10 +1477,11 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
     return 'pass';
   }
   async function interGate() {                 // inside a pass: a short ad on every 2nd video, at most once a minute
-    if (!CVN || intBad || !intId || cvNoAds()) return;
-    if (++plays % 2 !== 0) return;
-    if (Date.now() - lastInt < 60000) return;
-    try { const r = await Promise.race([CVN.showInterstitial(), sleep(60000).then(() => ({ shown: false }))]); if (r && r.shown) lastInt = Date.now(); } catch (e) { intBad = true; }
+    if (!CVN || intBad || !intId || cvNoAds() || cfg('interstitial_enabled') === false) return;
+    if (++plays % (Math.max(1, +cfg('interstitial_every_n_videos') || 2)) !== 0) return;
+    if (Date.now() - lastInt < (Math.max(30, +cfg('interstitial_min_gap_seconds') || 60) * 1000)) return;
+    const cap = +cfg('interstitial_max_per_day') || 0; if (cap && dayCount('cv-intd') >= cap) return;
+    try { const r = await Promise.race([CVN.showInterstitial(), sleep(60000).then(() => ({ shown: false }))]); if (r && r.shown) { lastInt = Date.now(); dayBump('cv-intd'); } } catch (e) { intBad = true; }
   }
   if (CVN && typeof play === 'function') {
     const p0 = play;
@@ -1475,7 +1492,7 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
     down = async function () { let g = 'pass'; try { g = await rewardGate('save'); if (g === 'no') return; } catch (e) { } return d0.apply(this, arguments); };
   }
   if (CVN) {
-    Promise.all([consentP, window.cvPremReady || Promise.resolve()]).then(async res => { for (let i = 0; i < 40 && !window.__cvSubLoaded; i++) await sleep(250); /* cvAdsWaitSub: never request ads before we know if the user is Premium */ const ok = res[0]; if (!ok) { aoDone = true; return; } adsOK = true; launchAd(false); intSync(); setTimeout(rwSync, 2500); });
+    Promise.all([consentP, window.cvPremReady || Promise.resolve()]).then(async res => { for (let i = 0; i < 40 && !window.__cvSubLoaded; i++) await sleep(250); await cvLoadCfg(); /* cvAdsWaitSub: never request ads before we know if the user is Premium */ const ok = res[0]; if (!ok) { aoDone = true; return; } adsOK = true; launchAd(false); intSync(); setTimeout(rwSync, 2500); });
     setInterval(() => { try { adSync(); intSync(); } catch (e) { } }, 30000);
     setTimeout(rwSync, 2500);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && aoDone) launchAd(true); });
@@ -1907,6 +1924,15 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
     }
     if (added) { toast(added + ' added to Downloads'); pump(); if (S.nav === 'dl') go(); }
   };
+  /* cvSources: hand an authorised external file to the SAME download manager (same limits, pause/resume, storage) */
+  window.cvDlAddExt = async function (rec) {
+    if (!window.caches) { toast("This browser can't save downloads inside the app. Try Chrome over https."); return false; }
+    if (DM().some(d => d.id === rec.id)) { toast('Already in Downloads.'); return false; }
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
+    let g = 'pass'; try { g = await rewardGate('save'); } catch (e) { } if (g === 'no') return false;
+    if (dlUsed() + (rec.size || 0) > dlCap()) { toast('Not enough space in your download limit. Raise it with ⚙ in Downloads.'); return false; }
+    const l = DM(); l.push(rec); sDM(l); toast('Added to Downloads'); pump(); if (S.nav === 'dl') go(); return true;
+  };
   window.dlFilter = k => { setS('cvDlF', k); dlRedraw(); };
   window.dlLimit = () => {
     const old = document.getElementById('cvgate'); if (old) old.remove();
@@ -2175,6 +2201,10 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
   if (window.cvPrem) return;
   const PK = 'pk_test_3e76dee9b7a080ab253bbc8678d74ccd118cfe5c';           // your Paystack PUBLIC key (starts with pk_)
   const PLAN = { code: 'premium', name: 'Premium', price: 5, days: 7 };
+  /* cvGPay: inside the Google Play app, Premium is bought with Google Play billing (Play rules). The website keeps Paystack. */
+  const GP_PRODUCT = 'premium_7d';   /* the in-app product id you create in Play Console */
+  const cvGP = () => { try { return (window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.NativePurchases) || null; } catch (e) { return null; } };
+  const priceTxt = () => (cvGP() && window.__gpPrice) ? window.__gpPrice : 'GH₵' + PLAN.price;
   const FEAT = {
     free:    { noAds: false, noSp: false, maxQ: 480, dl: 1,  par: 1, themes: 'free' },
     premium: { noAds: true,  noSp: true,  maxQ: 0,   dl: 50, par: 4, themes: 'all' }
@@ -2222,7 +2252,7 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
   setTimeout(loadPlan, 800);
   async function loadSub() {
     if (!S.user) { if (sub !== FREE) setSub(FREE); setTimeout(() => { if (!S.user) window.__cvSubLoaded = true; }, 2600); readyRes(); return; }
-    try { const r = await sb.rpc('cv_my_sub'); if (r && !r.error && r.data) { const d = r.data; setSub({ plan: d.plan || 'free', ends: d.ends_at || null, source: d.source || '', admin: !!d.admin }); } } catch (e) { }
+    try { let r = await sb.rpc('cv_my_sub_v2'); if (r && r.error) r = await sb.rpc('cv_my_sub'); if (r && !r.error && r.data) { const d = r.data; setSub({ plan: d.plan || 'free', ends: d.ends_at || null, source: d.source || '', admin: !!d.admin }); } } catch (e) { }
     window.__cvSubLoaded = true;
   }
   let lastUid = '#';
@@ -2231,6 +2261,7 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
     const c = window.__cvSubCache; if (id && c && c.uid !== id && sub !== FREE) { setSub(FREE); }
     loadSub().then(() => readyRes());
     const p = lsGet('cv-pendpay'); if (id && p) confirmPay(p, true);
+    const gpp = lsGet('cv-gppend'); if (id && gpp && cvGP()) cvGPConfirm(cvGP(), true);
   }, 1500);
   setInterval(loadSub, 10 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSub(); });
@@ -2239,7 +2270,7 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
   window.cvUpsell = function (msg) {
     const old = document.getElementById('cvgate'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'cvgate';
-    d.innerHTML = `<div class="cvg-card"><div class="cvg-i">👑</div><b>${esc(msg || 'This is a Premium feature')}</b><p>Unlock everything with Premium for GH₵${PLAN.price}.</p><button class="btn" id="cvuy" type="button">See plans</button><button class="btn g" id="cvun" type="button">Not now</button></div>`;
+    d.innerHTML = `<div class="cvg-card"><div class="cvg-i">👑</div><b>${esc(msg || 'This is a Premium feature')}</b><p>Unlock everything with Premium for ${priceTxt()}.</p><button class="btn" id="cvuy" type="button">See plans</button><button class="btn g" id="cvun" type="button">Not now</button></div>`;
     document.body.appendChild(d);
     document.getElementById('cvuy').onclick = () => { d.remove(); nav('prem'); };
     document.getElementById('cvun').onclick = () => d.remove();
@@ -2262,9 +2293,9 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
     const st = (S.admin ? '<span class="pmb">Pro</span> Admin · No end date' : null) || (on ? `<span class="pmb">Pro</span> ${sub.ends ? 'Valid until ' + fmtDate(sub.ends) : 'No end date'}${sub.source === 'admin' ? ' · Free access' : ''}` : '<span class="pmb free">Free</span> Upgrade to unlock everything');
     return `<div class="pmh"><div class="pma">${esc((nm || 'G').charAt(0).toUpperCase())}</div><div><b>${esc(nm)}</b><div class="pms">${st}</div></div></div>
       <div class="pmc"><h2>Premium</h2><p>The whole of CineVerse with every feature unlocked.</p>
-        <div class="pmp one"><div class="pmt on"><small>${lenLabel(PLAN.days)}</small><b>GH₵${PLAN.price}</b><span>Everything included</span></div></div>
-        <button class="pmbtn" onclick="cvPay()">${signed ? (on ? 'Renew or extend' : 'Subscribe') + ' · GH₵' + PLAN.price : 'Sign in to subscribe'}</button>
-        <p class="pmn">Pay with Mobile Money, card or bank. Secured by Paystack. Premium is a time pass: it does not renew by itself.</p></div>
+        <div class="pmp one"><div class="pmt on"><small>${lenLabel(PLAN.days)}</small><b>${priceTxt()}</b><span>Everything included</span></div></div>
+        <button class="pmbtn" onclick="cvPay()">${signed ? (on ? 'Renew or extend' : 'Subscribe') + ' · ' + priceTxt() : 'Sign in to subscribe'}</button>
+        <p class="pmn">${cvGP() ? 'Pay securely with Google Play.' : 'Pay with Mobile Money, card or bank. Secured by Paystack.'} Premium is a time pass: it does not renew by itself.</p></div>
       <div class="pmtb"><div class="pmr hd"><span>Features</span><span class="${on ? '' : 'cur'}">Free</span><span class="${on ? 'cur' : ''}">Premium</span></div>
         ${ROWS.map(r => `<div class="pmr"><span>${r[0]}</span>${r[1].map((v, i) => `<span class="${(i === 1) === on ? 'cur' : ''}">${tick(v)}</span>`).join('')}</div>`).join('')}</div>
       <div class="pad"><p class="s">Renewing adds days to the time you already have. Questions about a payment? Open Contact in the footer and include your payment reference.</p></div><div style="height:96px"></div>`;
@@ -2292,8 +2323,52 @@ body.cv-nt .card p{display:none}body.cv-nrb .rtb{display:none}
     if (!quiet) toast('We got your payment but could not confirm it yet. It switches on by itself within a few minutes.');
     return false;
   }
+  async function cvGPPrice() {
+    const GP = cvGP(); if (!GP) return;
+    try {
+      const r = await GP.getProducts({ productIdentifiers: [GP_PRODUCT], productType: 'inapp' });
+      const p = r && r.products && r.products[0];
+      if (p) { window.__gpPrice = p.priceString || (p.currencyCode ? p.currencyCode + ' ' + p.price : ''); if (S.nav === 'prem') go(); }
+    } catch (e) { }
+  }
+  async function cvGPConfirm(GP, quiet) {
+    let p = null; try { p = JSON.parse(lsGet('cv-gppend') || 'null'); } catch (e) { }
+    if (!p || !p.token) return false;
+    if (!quiet) toast('Confirming your payment…');
+    for (let i = 0; i < 6; i++) {
+      let r; try { r = await cvInvoke('cv-gplay', { body: { action: 'verify', token: p.token, product: GP_PRODUCT } }); } catch (e) { r = { error: e }; }
+      const d = r && r.data;
+      if (d && d.ok) {
+        try { await GP.consumePurchase({ purchaseToken: p.token }); } catch (e) { }
+        try { localStorage.removeItem('cv-gppend'); } catch (e) { }
+        await loadSub(); toast('🎉 Premium is on. Enjoy!'); return true;
+      }
+      const m = String((r && r.error && r.error.message) || (d && d.error) || '');
+      if (/another account|Bad receipt|Unknown product|cancelled|refunded/i.test(m)) { if (/another account|Unknown product|cancelled|refunded/i.test(m)) { try { localStorage.removeItem('cv-gppend'); } catch (e) { } } break; }
+      await sleep(2500);
+    }
+    if (!quiet) toast('We got your payment but could not confirm it yet. It switches on by itself within a few minutes.');
+    return false;
+  }
+  async function cvGPPay(GP) {
+    if (window.__cvPaying) return; window.__cvPaying = true; /* cvPayLock */
+    const unlock = () => { window.__cvPaying = false; }; setTimeout(unlock, 90000);
+    try {
+      let ok = true; try { const b = await GP.isBillingSupported(); ok = !(b && b.isBillingSupported === false); } catch (e) { }
+      if (!ok) { toast('Google Play billing is not available on this phone.'); return; }
+      let tx;
+      try { tx = await GP.purchaseProduct({ productIdentifier: GP_PRODUCT, productType: 'inapp', quantity: 1, autoAcknowledgePurchases: false }); }
+      catch (e) { const m = String((e && e.message) || e || ''); toast(/cancel/i.test(m) ? 'Payment cancelled' : 'Payment problem: ' + (m.slice(0, 80) || 'please try again')); return; }
+      const token = tx && (tx.purchaseToken || tx.receipt);
+      if (!token) { toast('Payment problem: no receipt came back. If you were charged, it switches on within a few minutes.'); return; }
+      lsSet('cv-gppend', JSON.stringify({ token: token, order: (tx && (tx.orderId || tx.transactionId)) || '', uid: S.user.id }));
+      await cvGPConfirm(GP, false);
+    } finally { unlock(); }
+  }
+  setTimeout(cvGPPrice, 3500);
   window.cvPay = async function () {
     if (!S.user) { toast('Sign in to subscribe'); nav('me'); return; }
+    if (cvGP()) return cvGPPay(cvGP());
     if (!PK || PK.indexOf('PAYSTACK_PUBLIC_KEY') === 0) { toast('Payments are being set up. Please try again soon.'); return; }
     if (window.__cvPaying) return; window.__cvPaying = true; /* cvPayLock */
     const unlockPay = () => { window.__cvPaying = false; }; setTimeout(unlockPay, 60000);
@@ -2653,4 +2728,225 @@ window.cvDelAcct=async function(){if(!S.user)return toast('Sign in first');if(!c
  new MutationObserver(()=>{if(!q)q=requestAnimationFrame(fix)}).observe(document.body,{childList:true,subtree:true});fix();
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'&&e.target.hasAttribute('onclick')&&!/^(INPUT|TEXTAREA|BUTTON|A)$/.test(e.target.tagName)){e.preventDefault();e.target.click()}});
 })();
-</script></body></html>
+</script><script>
+/* cvDetector: the CineVerse Resource Detector.
+   Opens when a title/episode has no video in the CineVerse library (and from "More sources" in the download sheet).
+   Providers are plug-in adapters (search / resolve / fresh / health). Only sources that license their films for
+   redistribution are used. Links are fetched fresh when you tap Watch/Download and are never stored. */
+(function () {
+  if (window.__cvDetector) return; window.__cvDetector = 1;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timed out'), { timeout: true })), ms))]);
+  const first = v => Array.isArray(v) ? v[0] : v;
+  const E = s => esc(String(s == null ? '' : s));
+  const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\[[^\]]*\]/g, ' ').replace(/\(\s*\d{4}\s*\)/g, ' ').replace(/\b(360|480|720|1080)\s*p\b/g, ' ').replace(/&/g, ' and ').replace(/\b(the|a|an)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const fmtSize = n => n ? (n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : Math.max(1, Math.round(n / 1048576)) + ' MB') : 'size not listed';
+  const LIC_OK = u => /creativecommons\.org\/publicdomain\//i.test(u || '') || /creativecommons\.org\/licenses\/by(-sa|-nd)?\//i.test(u || '');   // commercial use allowed; "-nc" refused
+  const licName = (u, text) => { if (text) return text; u = u || ''; if (/publicdomain\/zero/i.test(u)) return 'CC0 (public domain)'; if (/publicdomain/i.test(u)) return 'Public domain'; const m = u.match(/licenses\/(by[a-z-]*)\/([0-9.]+)/i); return m ? 'CC ' + m[1].toUpperCase() + ' ' + m[2] : 'Licence not stated'; };
+  const cfgGet = k => { try { return window.cvCfgGet ? window.cvCfgGet(k) : undefined; } catch (e) { return undefined; } };
+  const st = document.createElement('style');
+  st.textContent = '.cvd-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;background:var(--c);border-radius:10px;margin-top:8px}.cvd-row small{color:var(--m);line-height:1.5}.cvd-act{display:flex;gap:6px;flex:none}.cvd-act button{padding:9px 13px;font-size:15px}.cvd-h{margin-top:14px;font-weight:600}.cvd-p{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.cvd-p span{background:var(--c);border-radius:14px;padding:5px 10px;font-size:12px;color:var(--m)}.cvd-warn{color:#ffcf6e}';
+  document.head.appendChild(st);
+
+  /* ---------- provider kinds ---------- */
+  function makeIA(row) {
+    const p = {
+      id: row.id, name: row.name || 'Internet Archive', kind: 'internet_archive', priority: row.priority == null ? 10 : row.priority, timeout: row.timeout_ms || 9000,
+      authorised: it => LIC_OK(it.licenseUrl),
+      async search(q) {
+        const t = String(q.title).replace(/["\\]/g, ' ').trim();
+        const fields = ['identifier', 'title', 'year', 'creator', 'licenseurl', 'language'].map(f => '&fl%5B%5D=' + f).join('');
+        const r = await fetch('https://archive.org/advancedsearch.php?q=' + encodeURIComponent('title:("' + t + '") AND mediatype:(movies)') + fields + '&rows=30&page=1&output=json');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json(); const docs = (j && j.response && j.response.docs) || [];
+        return docs.map(d => ({ provider: p.id, providerName: p.name, id: d.identifier, title: String(first(d.title) || ''), year: parseInt(first(d.year)) || null, creator: String(first(d.creator) || ''), licenseUrl: String(first(d.licenseurl) || ''), language: String(first(d.language) || '') }));
+      },
+      async resolve(item) {
+        const r = await fetch('https://archive.org/metadata/' + encodeURIComponent(item.id)); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json(); const md = (j && j.metadata) || {}; const lic = String(first(md.licenseurl) || item.licenseUrl || '');
+        if (!LIC_OK(lic)) throw new Error('not licensed for redistribution');
+        const all = j.files || [];
+        const subs = []; all.forEach(f => { const m = String(f.name || '').match(/(?:\.|_)([a-z]{2,3})\.(srt|vtt)$/i); if (m) subs.push(m[1].toLowerCase()); else if (/\.(srt|vtt)$/i.test(f.name || '')) subs.push('available'); });
+        const raw = all.filter(f => /\.(mp4|m4v|webm|ogv|mkv)$/i.test(f.name || '') && !/thumb|trailer|sample/i.test(f.name) && f.source !== 'metadata');
+        const resources = raw.map(f => { const h = parseInt(f.height) || 0, ext = String(f.name).split('.').pop().toUpperCase(); return { key: f.name, label: h ? h + 'p' : 'Original', h, format: ext, size: parseInt(f.size) || 0, lang: String(first(md.language) || item.language || ''), subs: Array.from(new Set(subs)), canPlay: true, canDownload: true, ref: { itemId: item.id, name: f.name } }; });
+        if (!resources.length) throw new Error('no playable video file');
+        return { resources, licenseUrl: lic, licenseText: '', creator: String(first(md.creator) || item.creator || '') };
+      },
+      async fresh(ref) { return 'https://archive.org/download/' + encodeURIComponent(ref.itemId) + '/' + String(ref.name).split('/').map(encodeURIComponent).join('/'); },
+      async health() { const r = await fetch('https://archive.org/advancedsearch.php?q=identifier%3Aprelinger&fl%5B%5D=identifier&rows=1&output=json'); return r.ok; }
+    };
+    return p;
+  }
+  const FEED_CACHE = {};
+  function makeFeed(row) {
+    const RIGHTS = ['owned', 'licensed', 'public_domain', 'cc'];
+    async function load(force) {
+      const c = FEED_CACHE[row.id]; if (!force && c && Date.now() - c.at < 300000) return c.j;
+      if (!row.base_url) throw new Error('no feed address set');
+      const r = await fetch(row.base_url, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json(); FEED_CACHE[row.id] = { at: Date.now(), j }; return j;
+    }
+    const findRes = (j, ref) => { const it = (j.items || []).find(x => String(x.id) === ref.itemId); const rs = it && (it.resources || []).find(x => String(x.key || x.label) === ref.key); return rs || null; };
+    const p = {
+      id: row.id, name: row.name || 'Partner feed', kind: 'feed', priority: row.priority == null ? 50 : row.priority, timeout: row.timeout_ms || 9000,
+      authorised: it => RIGHTS.includes(String(it.rights || '').toLowerCase()),
+      async search() { const j = await load(); return (j.items || []).map(it => ({ provider: p.id, providerName: p.name, id: String(it.id), title: String(it.title || ''), year: parseInt(it.year) || null, type: it.type, season: it.season == null ? null : +it.season, episode: it.episode == null ? null : +it.episode, creator: String(it.creator || ''), licenseUrl: String(it.license_url || ''), licenseText: String(it.license || ''), rights: it.rights || '', language: String(it.language || ''), _res: it.resources || [] })); },
+      async resolve(item) {
+        const resources = (item._res || []).map(r => { const label = r.label || (r.height ? r.height + 'p' : 'Original'); return { key: String(r.key || label), label, h: parseInt(r.height) || parseInt(label) || 0, format: String(r.format || '').toUpperCase(), size: parseInt(r.size) || 0, lang: String(r.audio || item.language || ''), subs: Array.isArray(r.subtitles) ? r.subtitles : [], canPlay: !!(r.play_url || r.resolve_url), canDownload: !!(r.download_url || r.resolve_url), ref: { itemId: item.id, key: String(r.key || label) } }; });
+        if (!resources.length) throw new Error('no resources listed');
+        return { resources, licenseUrl: item.licenseUrl, licenseText: item.licenseText, creator: item.creator };
+      },
+      async fresh(ref, purpose) {
+        let j = await load(), r = findRes(j, ref);
+        if (!r) { j = await load(true); r = findRes(j, ref); }
+        if (!r) throw new Error('resource is no longer listed');
+        if (r.resolve_url) { const rr = await withTimeout(fetch(r.resolve_url, { cache: 'no-store' }), 9000); if (!rr.ok) throw new Error('HTTP ' + rr.status); const jj = await rr.json(); const u = purpose === 'download' ? (jj.download_url || jj.play_url) : (jj.play_url || jj.download_url); if (!u) throw new Error('no link returned'); return u; }
+        const exp = r.expires_at ? Date.parse(r.expires_at) : 0;
+        if (exp && exp < Date.now() + 15000) { j = await load(true); r = findRes(j, ref); const e2 = r && r.expires_at ? Date.parse(r.expires_at) : 0; if (!r || (e2 && e2 < Date.now() + 15000)) throw new Error('link expired'); }
+        const u = purpose === 'download' ? (r.download_url || r.play_url) : (r.play_url || r.download_url); if (!u) throw new Error('no link for this action'); return u;
+      },
+      async health() { await load(true); return true; }
+    };
+    return p;
+  }
+  const KINDS = { internet_archive: makeIA, feed: makeFeed };
+
+  /* ---------- provider registry (public rows from cv_source_providers; falls back to Internet Archive) ---------- */
+  let PCACHE = null;
+  async function getProviders() {
+    if (PCACHE && Date.now() - PCACHE.at < 600000) return PCACHE.list;
+    let rows = null;
+    try { const r = await withTimeout(sb.from('cv_source_providers').select('id,name,kind,enabled,priority,base_url,license_note,timeout_ms'), 4000); if (r && !r.error && Array.isArray(r.data) && r.data.length) rows = r.data; } catch (e) { }
+    if (!rows) rows = [{ id: 'internet_archive', name: 'Internet Archive', kind: 'internet_archive', enabled: true, priority: 10 }];
+    const allow = cfgGet('sources_enabled');
+    const list = rows.filter(x => x.enabled !== false && (!Array.isArray(allow) || allow.includes(x.id)) && cfgGet('source_' + x.id + '_enabled') !== false)
+      .map(x => { try { return KINDS[x.kind] ? KINDS[x.kind](x) : null; } catch (e) { return null; } }).filter(Boolean).sort((a, b) => a.priority - b.priority);
+    PCACHE = { at: Date.now(), list }; return list;
+  }
+  window.cvFreshUrl = async function (a) {            // used by the existing download manager every time a download starts or resumes
+    const p = (await getProviders()).find(x => x.id === a.src);
+    if (!p) throw new Error('This source has been switched off');
+    return withTimeout(p.fresh(a.ref, 'download'), 12000);
+  };
+
+  /* ---------- matching ---------- */
+  function classify(items, q, prov) {
+    const nt = norm(q.title), strong = [], maybe = [], blocked = [], extra = /^((remastered|restored|full movie|hd|uncut|\d{4})\s*)*$/;
+    for (const c of items) {
+      let nc = norm(c.title);
+      if (q.type === 'series' && q.season && q.episode) { const tag = new RegExp('(\\bs0*' + q.season + '\\s*e0*' + q.episode + '\\b)|(\\bseason\\s*' + q.season + '\\W{0,12}episode\\s*' + q.episode + '\\b)', 'i'); if (tag.test(c.title)) nc = norm(c.title.replace(tag, ' ')); }
+      if (!(nc === nt || (nc.startsWith(nt + ' ') && extra.test(nc.slice(nt.length).trim())))) continue;
+      if (q.type === 'series') {
+        if (!q.season || !q.episode) continue;
+        if (c.season != null && c.episode != null) { if (c.season !== q.season || c.episode !== q.episode) continue; }
+        else { const re = new RegExp('(s0*' + q.season + '\\s*e0*' + q.episode + '\\b)|(season\\s*' + q.season + '.{0,12}episode\\s*' + q.episode + '\\b)', 'i'); if (!re.test(c.title)) continue; }
+      } else if (c.type === 'series') continue;
+      if (q.year && c.year && c.year !== q.year) continue;
+      if (!prov.authorised(c)) { blocked.push(c); continue; }
+      ((q.year && !c.year) ? maybe : strong).push(c);
+    }
+    return { strong, maybe, blocked };
+  }
+
+  /* ---------- the resolver ---------- */
+  const CACHE = new Map();
+  async function detect(q, onUpdate) {
+    const mins = +cfgGet('detector_cache_minutes'); const ttl = (isNaN(mins) || mins <= 0 ? 10 : mins) * 60000;
+    const key = [q.id, q.season || '', q.episode || ''].join('|'); const hit = CACHE.get(key);
+    if (hit && Date.now() - hit.at < ttl) { onUpdate && onUpdate(hit.state); return hit.state; }
+    const provs = await getProviders();
+    const state = { provs: provs.map(p => ({ id: p.id, name: p.name, st: 'run', n: 0, err: '' })), rows: [], blocked: 0, done: false, none: !provs.length, ts: Date.now(), byId: {} };
+    provs.forEach(p => { state.byId[p.id] = p; });
+    onUpdate && onUpdate(state);
+    await Promise.all(provs.map(async (p, i) => {
+      const slot = state.provs[i]; let items = null, lastErr = null;
+      for (let attempt = 0; attempt < 2 && !items; attempt++) {
+        try { items = await withTimeout(p.search(q), p.timeout); } catch (e) { lastErr = e; if (attempt === 0 && !(e && e.timeout)) await sleep(700); else break; }
+      }
+      if (!items) { slot.st = 'fail'; slot.err = String((lastErr && lastErr.message) || lastErr || 'unavailable'); onUpdate && onUpdate(state); return; }
+      const m = classify(items, q, p); state.blocked += m.blocked.length;
+      const pool = m.strong.concat(m.maybe).slice(0, 4); let n = 0;
+      await Promise.all(pool.map(async it => {
+        try {
+          const info = await withTimeout(p.resolve(it), p.timeout);
+          info.resources.forEach(r => { state.rows.push({ provider: p.id, providerName: p.name, priority: p.priority, itemId: it.id, itemTitle: it.title, year: it.year, creator: info.creator, yearUnknown: !it.year && !!q.year, licenseUrl: info.licenseUrl, licenseText: info.licenseText, ...r }); n++; });
+        } catch (e) { if (!slot.err) slot.err = String(e.message || e); }
+      }));
+      slot.st = n ? 'ok' : (m.blocked.length ? 'blocked' : 'empty'); slot.n = n; onUpdate && onUpdate(state);
+    }));
+    state.rows = tidy(state.rows); state.done = true; onUpdate && onUpdate(state);
+    if (state.rows.length || state.provs.every(x => x.st !== 'fail')) CACHE.set(key, { at: Date.now(), state });
+    return state;
+  }
+  function tidy(rows) {                                   // remove duplicates, then order by provider priority and quality
+    rows.sort((a, b) => a.priority - b.priority || b.h - a.h);
+    const out = [], k1 = new Set();
+    for (const r of rows) {
+      const a = r.provider + '|' + r.itemId + '|' + r.label + '|' + r.format; if (k1.has(a)) continue;
+      const dup = out.some(o => o.provider !== r.provider && norm(o.itemTitle) === norm(r.itemTitle) && (o.year || 0) === (r.year || 0) && o.label === r.label && o.size && r.size && Math.abs(o.size - r.size) / Math.max(o.size, r.size) < 0.01);
+      if (dup) continue; k1.add(a); out.push(r);
+    }
+    return out;
+  }
+
+  /* ---------- panel ---------- */
+  let TASK = null;
+  function render(state) {
+    if (!TASK) return; TASK.state = state;
+    const sb = document.getElementById('sb'); if (!sb) return;
+    const t = TASK.t, ep = TASK.ep, rows = state.rows, multi = new Set(rows.map(r => r.provider + r.itemId)).size > 1;
+    const chips = state.provs.map(p => '<span>' + E(p.name) + ' · ' + (p.st === 'run' ? 'searching…' : p.st === 'ok' ? p.n + ' found' : p.st === 'blocked' ? 'not licensed' : p.st === 'empty' ? 'no match' : 'unavailable') + '</span>').join('');
+    let list = '', lastKey = '';
+    rows.forEach((r, i) => {
+      const k = r.provider + r.itemId;
+      if (multi && k !== lastKey) { list += '<div class="cvd-h">' + E(r.itemTitle) + (r.year ? ' (' + r.year + ')' : '') + ' <small style="color:var(--m);font-weight:400">· ' + E(r.providerName) + '</small></div>'; lastKey = k; }
+      const subs = r.subs && r.subs.length ? r.subs.join(', ') : 'none listed';
+      list += '<div class="cvd-row"><div><b>' + E(r.label) + ' · ' + E(r.format || 'video') + ' · ' + fmtSize(r.size) + '</b><br><small>' + E(r.providerName) + ' · Audio: ' + E(r.lang || 'not listed') + ' · Subtitles: ' + E(subs) + '<br>' + E(licName(r.licenseUrl, r.licenseText)) + ' · Available (listed just now)' + (r.yearUnknown ? '<br><span class="cvd-warn">Release year not listed. Check it is the right film.</span>' : '') + '</small></div><div class="cvd-act">' + (r.canPlay === false ? '' : '<button class="pill" type="button" onclick="cvDetGo(\'watch\',' + i + ')">▶</button>') + (t.allow_download === false || r.canDownload === false ? '' : '<button class="pill" type="button" onclick="cvDetGo(\'download\',' + i + ')">⇩</button>') + '</div></div>';
+    });
+    let status = '';
+    if (!state.done) status = '<p class="s mt">Searching authorised sources…</p>';
+    else if (state.none) status = '<p class="msg" style="margin:10px 0">No external sources are switched on in CineVerse right now.</p>';
+    else if (!rows.length) {
+      const allFail = state.provs.length && state.provs.every(p => p.st === 'fail');
+      status = '<p class="msg" style="margin:10px 0">' + (allFail ? 'Source unavailable. Check your connection and try again.' : state.blocked ? 'A copy exists elsewhere, but its licence does not allow CineVerse to share it, so it was not used.' : 'No authorised source has this ' + (t.type === 'movie' ? 'movie' : 'episode') + ' yet.') + '</p><button class="btn g" type="button" onclick="cvDetAgain()">' + (allFail ? 'Try again' : 'Check again') + '</button>';
+    }
+    sb.innerHTML = '<div class="pad"><div class="sec" style="padding-left:0"><h3>Resource Detector</h3><a onclick="shut()">Close</a></div><b>' + E(t.title) + '</b>' + (ep ? ' <small>S' + ep.season + ' E' + ep.episode + '</small>' : '') + '<div class="cvd-p"><span>CineVerse library · none uploaded</span>' + chips + '</div>' + status + list + (state.done && rows.length ? '<p class="s mt">Only sources that license their films for sharing are listed.</p>' : '') + '</div>';
+  }
+  async function open(mode, t, ep) {
+    TASK = { mode, t, ep }; const sh = document.getElementById('sheet'); if (sh) sh.classList.add('open');
+    try { if (window.cvLoadCfg) await window.cvLoadCfg(); } catch (e) { }
+    const q = { id: t.id, title: t.title, year: parseInt(t.release_year) || null, type: t.type === 'movie' ? 'movie' : 'series', season: ep && ep.season, episode: ep && ep.episode };
+    TASK.q = q; render({ provs: [], rows: [], blocked: 0, done: false, none: false, byId: {} });
+    try { await detect(q, st => { if (TASK && TASK.q === q) render(st); }); }
+    catch (e) { render({ provs: [], rows: [], blocked: 0, done: true, none: false, byId: {}, err: 1 }); }
+  }
+  window.cvDetAgain = () => { if (!TASK) return; CACHE.delete([TASK.q.id, TASK.q.season || '', TASK.q.episode || ''].join('|')); PCACHE = null; open(TASK.mode, TASK.t, TASK.ep); };
+  window.cvDetOpen = open;
+  window.cvNoVideo = function (mode, eid, tid) {
+    let t = null; try { t = (typeof CUR !== 'undefined' && CUR) || null; } catch (e) { }
+    if (!t && tid) { try { t = byId(tid); } catch (e) { } }
+    if (!t) { toast('No video uploaded yet.'); return; }
+    let ep = null; try { ep = ((typeof EPS !== 'undefined' && EPS) || []).find(x => x.id === eid) || null; } catch (e) { }
+    open(mode, t, ep);
+  };
+  window.cvDetGo = async function (what, i) {
+    if (!TASK || !TASK.state) return; const r = TASK.state.rows[i], p = TASK.state.byId[r.provider]; if (!r || !p) return;
+    const t = TASK.t, ep = TASK.ep, label = t.type === 'movie' ? 'Movie' : (ep ? 'S' + ep.season + ' E' + ep.episode : 'Episode');
+    if (what === 'watch') {
+      let url; try { url = await withTimeout(p.fresh(r.ref, 'watch'), 12000); } catch (e) { toast('This source could not give a link: ' + String(e.message || e).slice(0, 60)); return; }
+      shut(); const w = document.getElementById('watch'); w.classList.add('open'); w.scrollTop = 0;
+      w.innerHTML = '<div class="wi"><div class="wv" id="wv"><video id="vp" playsinline autoplay></video>' + pcHTML(false) + '</div><div class="pad"><h2 class="wh mt">' + E(t.title) + '</h2><p class="s mt">' + E(label) + ' | ' + E(r.label) + ' | ' + E(r.providerName) + ' · ' + E(licName(r.licenseUrl, r.licenseText)) + '</p></div></div>';
+      initPlayer(); const ptl = document.getElementById('ptl'); if (ptl) ptl.textContent = t.title;
+      const v = document.getElementById('vp'); let retried = false;
+      v.addEventListener('error', async () => { if (retried) { toast('This source stopped working. Try another one.'); return; } retried = true; try { const u2 = await withTimeout(p.fresh(r.ref, 'watch'), 12000); const at = v.currentTime || 0; v.src = u2; v.currentTime = at; v.play().catch(() => { }); } catch (e) { toast('This source stopped working. Try another one.'); } });   // expired link: ask the provider for a new one, once
+      v.src = url; return;
+    }
+    if (!window.cvDlAddExt) return toast('Downloads are not ready yet.');
+    const id = 'ext:' + r.provider + ':' + r.itemId + ':' + r.key;
+    const added = await window.cvDlAddExt({ id, tid: t.id, title: t.title, poster: t.poster_url, type: t.type, year: t.release_year || '', genre: (t.genres || [])[0] || '', label, q: r.label, size: r.size, tot: r.size, got: 0, parts: 0, st: 'queued', a: { id, provider: 'ext', src: r.provider, ref: r.ref } });   // no link is stored: it is requested fresh whenever the download starts or resumes
+    if (added) shut();
+  };
+  window.cvSourcesHealth = async () => { const out = {}; for (const p of await getProviders()) { try { out[p.id] = (await withTimeout(p.health(), 8000)) ? 'ok' : 'down'; } catch (e) { out[p.id] = 'down: ' + (e.message || e); } } return out; };
+})();
+</script>
+</body></html>
